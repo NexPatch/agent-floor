@@ -15,6 +15,14 @@ if (new URLSearchParams(location.search).has('app')) {
 }
 // ?kiosk: a wall screen or a demo. No organization menu, no tools, minimal chrome.
 if (new URLSearchParams(location.search).has('kiosk')) document.documentElement.classList.add('kiosk');
+// Outside the kiosk view: /capture.js, which the host may replace with the loader of a bug
+// button (NexPatch: the capture widget). Ours in public/ is a comment.
+else {
+  const capture = document.createElement('script');
+  capture.src = '/capture.js';
+  capture.async = true;
+  document.head.append(capture);
+}
 const stage = document.createElement('div');
 stage.className = 'stage';
 app.append(stage);
