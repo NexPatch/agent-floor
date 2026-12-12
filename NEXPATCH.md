@@ -39,6 +39,11 @@ wall screen or demo and shows the organization's name next to the brand.
 
 Details: [docs/protocol.md](docs/protocol.md).
 
+**Bug button.** Outside the kiosk view the page loads `/capture.js`, a comment
+in `public/`. A host can mount its own file there (`dist/capture.js`); NexPatch's
+floor stack mounts the loader of its capture widget (infra plan 022), so a person
+can report a bug from the floor. The page never loads it in `?kiosk`.
+
 ## Security notes
 
 - Still no authentication of its own. In our stack a Traefik forwardAuth gate
