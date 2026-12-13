@@ -2,7 +2,8 @@ import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Object3D, RingGeometry, Sp
 import { Kit } from './kit';
 import type { Agent, Status } from '../../shared/protocol';
 import { clay, G } from './materials';
-import { looksFor, shirtFor, STATUS_COLORS } from './palette';
+import { looksFor, shirtFor, STATUS_COLORS, statusColors } from './palette';
+import { BRAND } from '../brand';
 import type { Seat } from './layout';
 import { makeCanvas } from './text';
 import { Spring, damp, dampAngle } from './motion';
@@ -20,7 +21,8 @@ function badge(kind: 'waiting' | 'error' | 'done' | 'thinking') {
   let m = badgeCache.get(kind);
   if (m) return m;
   const { ctx, texture } = makeCanvas(128, 128);
-  const color = STATUS_COLORS[kind];
+  // Saturated tones under a white glyph, on either theme.
+  const color = statusColors('light')[kind];
   ctx.shadowColor = 'rgba(0,0,0,0.25)';
   ctx.shadowBlur = 10;
   ctx.shadowOffsetY = 3;
@@ -130,7 +132,7 @@ export class Character {
     const skin = clay(look.skin, { roughness: 0.7 });
     const hair = clay(look.hair, { roughness: 0.9 });
     const pants = clay(look.pants);
-    const dark = clay('#1d1f24', { roughness: 0.4 });
+    const dark = clay('#1c1b1b', { roughness: 0.4 });
 
     // Every moving part is batched into a single mesh (colours baked into
     // vertices), so a character costs ~9 draws instead of ~35.
@@ -195,7 +197,7 @@ export class Character {
     this.statusRing.position.y = 0.075;
     this.root.add(this.statusRing);
 
-    this.selectRing = new Mesh(selectGeo, new MeshBasicMaterial({ color: '#ff571a', toneMapped: false }));
+    this.selectRing = new Mesh(selectGeo, new MeshBasicMaterial({ color: BRAND.accent, toneMapped: false }));
     this.selectRing.rotation.x = -Math.PI / 2;
     this.selectRing.position.y = 0.08;
     this.selectRing.scale.setScalar(0.001);
@@ -244,7 +246,7 @@ export class Character {
     k.add(headbandGeo, dark, 0, 0.02, 0);
     for (const side of [-1, 1]) k.add(G.cyl(0.07, 0.07, 0.06, 12), dark, side * 0.26, 0, 0, { rz: Math.PI / 2 });
     k.add(G.capsule(0.012, 0.16), dark, -0.2, -0.12, -0.12, { rx: 0.6, rz: 0.9 });
-    k.add(G.sphere(0.025, 8, 6), clay('#ff571a'), -0.13, -0.17, -0.2);
+    k.add(G.sphere(0.025, 8, 6), clay(BRAND.accent), -0.13, -0.17, -0.2);
   }
 
   // ---------------------------------------------------------------- commands

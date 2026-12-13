@@ -1,4 +1,4 @@
-import { BRAND, markPaths } from '../brand';
+import { BRAND, drawMark } from '../brand';
 import { CanvasTexture, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
 import { DISPLAY_FONT } from './text';
 import { REC } from './quality';
@@ -139,13 +139,12 @@ export const paving = () =>
     }, [1, 1]),
   );
 
+// Posters in the guide's tones (plan 028, D193): pale accents on warm darks and lights.
 const POSTER_SETS = [
-  ['#ff571a', '#1e2430', '#f2cc8f'],
-  ['#3d5a80', '#98c1d9', '#e0fbfc'],
-  ['#2a9d8f', '#e9c46a', '#264653'],
-  ['#e07a5f', '#81b29a', '#f4f1de'],
-  ['#6d597a', '#b56576', '#eaac8b'],
-  ['#1d3557', '#e63946', '#f1faee'],
+  ['#ffb59e', '#201f1f', '#e5e2e1'],
+  ['#b1c5ff', '#131313', '#e6beb2'],
+  ['#c7bfff', '#2a2a2a', '#f6f4f3'],
+  ['#ad897e', '#353534', '#f2efec'],
 ];
 
 /** Abstract art prints. Six variants, shared by every wall. */
@@ -205,7 +204,7 @@ export const clockMaterial = () =>
       ctx.moveTo(64, 64);
       ctx.lineTo(90, 72);
       ctx.stroke();
-      ctx.strokeStyle = '#ff571a';
+      ctx.strokeStyle = BRAND.accent;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(64, 64);
@@ -220,16 +219,17 @@ export const logoMaterial = () =>
   matOnce('logo', () => {
     const t = canvas(1024, 256, (ctx) => {
       ctx.clearRect(0, 0, 1024, 256);
-      // The mark is drawn from its SVG paths (viewBox 40x40), so nothing loads asynchronously.
-      const size = 150;
-      ctx.save();
-      ctx.translate(36, 128 - size / 2);
-      ctx.scale(size / 40, size / 40);
-      for (const { d, fill } of markPaths()) {
-        ctx.fillStyle = fill;
-        ctx.fill(new Path2D(d));
+      // An installation's full logo (brand kit, for light grounds), fitted into the sign.
+      const logo = BRAND.logoLight;
+      if (logo) {
+        const k = Math.min(960 / logo.naturalWidth, 200 / logo.naturalHeight);
+        const w = logo.naturalWidth * k;
+        const h = logo.naturalHeight * k;
+        ctx.drawImage(logo, 32, 128 - h / 2, w, h);
+        return;
       }
-      ctx.restore();
+      // Ours: the mark (drawn from its SVG paths, viewBox 40x40) and the name.
+      drawMark(ctx, 36, 128 - 75, 150);
       ctx.fillStyle = '#131313';
       ctx.font = `700 118px ${DISPLAY_FONT}`;
       ctx.textBaseline = 'middle';
@@ -243,4 +243,19 @@ function matOnce(key: string, make: () => MeshStandardMaterial) {
   let m = mats.get(key);
   if (!m) mats.set(key, (m = make()));
   return m;
+}
+
+/**
+ * The corridor's wayfinding line (plan 028, D195): the guide's gradient sweep, #ffb59e →
+ * #b1c5ff → #c7bfff for us; an installation's accent → secondary → tertiary otherwise.
+ */
+export function wayLineTexture(): Texture {
+  const ours = BRAND.accent.toLowerCase() === '#ff571a';
+  const stops = ours ? ['#ffb59e', '#b1c5ff', '#c7bfff'] : [BRAND.accent, BRAND.secondary, BRAND.tertiary];
+  return canvas(1024, 8, (ctx) => {
+    const g = ctx.createLinearGradient(0, 0, 1024, 0);
+    stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 1024, 8);
+  });
 }

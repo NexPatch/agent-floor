@@ -9,8 +9,10 @@ import check from '@phosphor-icons/core/assets/regular/check.svg?raw';
 import play from '@phosphor-icons/core/assets/regular/play.svg?raw';
 import github from '@phosphor-icons/core/assets/regular/github-logo.svg?raw';
 import crosshair from '@phosphor-icons/core/assets/regular/crosshair.svg?raw';
+import info from '@phosphor-icons/core/assets/regular/info.svg?raw';
+import external from '@phosphor-icons/core/assets/regular/arrow-square-out.svg?raw';
 
-export const icons = { x, sun, moon, plug, cornersOut, copy, check, play, github, crosshair };
+export const icons = { x, sun, moon, plug, cornersOut, copy, check, play, github, crosshair, info, external };
 export type IconName = keyof typeof icons;
 
 export function icon(name: IconName) {

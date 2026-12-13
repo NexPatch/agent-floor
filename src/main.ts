@@ -2,6 +2,8 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
 import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
+import { BRAND, loadBrand, markHtml } from './brand';
+import { t } from './i18n';
 import { connect, isDemoRunning, startDemo, switchWorld } from './core/connection';
 import { store } from './core/store';
 import { Hud } from './ui/hud';
@@ -15,7 +17,8 @@ if (new URLSearchParams(location.search).has('app')) {
   if (/Mac/.test(navigator.platform)) document.documentElement.classList.add('in-app-mac');
 }
 // ?kiosk: a wall screen or a demo. No organization menu, no tools, minimal chrome.
-if (new URLSearchParams(location.search).has('kiosk')) document.documentElement.classList.add('kiosk');
+const KIOSK = new URLSearchParams(location.search).has('kiosk');
+if (KIOSK) document.documentElement.classList.add('kiosk');
 // Outside the kiosk view: /capture.js, which the host may replace with the loader of a bug
 // button (NexPatch: the capture widget). Ours in public/ is a comment.
 else {
@@ -38,15 +41,42 @@ function savedTheme(): ThemeName | null {
     return null;
   }
 }
-const systemDark = matchMedia('(prefers-color-scheme: dark)');
-let theme: ThemeName = savedTheme() || (systemDark.matches ? 'dark' : 'light');
+// Dark first, in our warm dark (NexPatch plan 028, D192): a person's own choice wins; the
+// kiosk view (wall screens, demos) is always dark. `?theme=light|dark` for recordings and the
+// design check.
+function initialTheme(): ThemeName {
+  const asked = new URLSearchParams(location.search).get('theme');
+  if (asked === 'light' || asked === 'dark') return asked;
+  if (KIOSK) return 'dark';
+  return savedTheme() || 'dark';
+}
+let theme: ThemeName = initialTheme();
+document.documentElement.dataset.theme = theme;
 
 async function boot() {
-  // Canvas textures draw text, so the fonts must be ready first.
-  await Promise.race([
-    Promise.all([document.fonts.load('600 24px "Inter Variable"'), document.fonts.load('600 24px "Space Grotesk Variable"'), document.fonts.load('500 20px "JetBrains Mono Variable"')]),
-    new Promise((r) => setTimeout(r, 1500)),
+  // The installation's brand (name, tokens, logos, language) before anything is drawn, and
+  // the fonts, because canvas textures draw text.
+  await Promise.all([
+    loadBrand(),
+    Promise.race([
+      Promise.all([document.fonts.load('600 24px "Inter Variable"'), document.fonts.load('600 24px "Space Grotesk Variable"'), document.fonts.load('500 20px "JetBrains Mono Variable"')]),
+      new Promise((r) => setTimeout(r, 1500)),
+    ]),
   ]);
+
+  // Until the first state arrives: the brand, not an empty grey scene.
+  const loading = document.createElement('div');
+  loading.className = 'loading';
+  loading.setAttribute('role', 'status');
+  const name = document.createElement('span');
+  name.className = 'loading-name';
+  name.textContent = BRAND.name;
+  const what = document.createElement('span');
+  what.className = 'eyebrow';
+  what.textContent = t('loading');
+  loading.innerHTML = `<span class="loading-mark" aria-hidden="true">${markHtml()}</span>`;
+  loading.append(name, what);
+  app.append(loading);
 
   const world = new World(stage, {
     onPick(agentId, teamId) {
@@ -90,13 +120,15 @@ async function boot() {
     }
   }
   applyTheme(theme);
-  systemDark.addEventListener('change', (e) => {
-    if (!savedTheme()) applyTheme(e.matches ? 'dark' : 'light');
-  });
 
   let lastSelected: string | null = null;
   store.onEffect((e) => world.handleEffect(e));
   store.subscribe(() => {
+    if (store.mode !== 'connecting' && !loading.classList.contains('gone')) {
+      loading.classList.add('gone');
+      setTimeout(() => loading.remove(), 700);
+    }
+    world.setWorldName(store.mode === 'demo' || !store.world || store.world.id === 'default' ? '' : store.world.name);
     world.sync(store.state);
     if (store.selected !== lastSelected) {
       lastSelected = store.selected;

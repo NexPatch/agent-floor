@@ -3,7 +3,8 @@ import { PICK_LAYER } from './Character';
 import type { Agent, Team } from '../../shared/protocol';
 import { disposeKit, Kit } from './kit';
 import { G } from './materials';
-import { hash, STATUS_COLORS, teamAccent, teamColor, type ThemeName } from './palette';
+import { hash, statusColors, teamAccent, teamColor, type ThemeName } from './palette';
+import { t } from '../i18n';
 import { CORRIDOR, OFFICE_D, type RoomLayout } from './layout';
 import {
   armchair,
@@ -30,7 +31,7 @@ import {
   waterCooler,
 } from './props';
 import { carpetTiles } from './textures';
-import { fit, makeCanvas, MONO_FONT, UI_FONT, wrap } from './text';
+import { DISPLAY_FONT, fit, makeCanvas, MONO_FONT, wrap } from './text';
 
 const boardGeo = new PlaneGeometry(1.5, 0.95);
 const hitMat = new MeshBasicMaterial({ visible: false });
@@ -210,33 +211,44 @@ export class TeamRoom {
   setTheme(theme: ThemeName) {
     const night = theme === 'dark';
     this.carpetMat.color.copy(teamColor(this.hue, theme));
-    this.rugMat.color.copy(teamAccent(this.hue)).multiplyScalar(night ? 0.35 : 0.75);
+    // The rug: the team's colour, subdued, as the office's one coloured edge (D193).
+    this.rugMat.color.copy(teamColor(this.hue, theme)).lerp(teamAccent(this.hue), night ? 0.12 : 0.16);
     this.signKey = '';
     this.boardKey = '';
   }
 
   /** Redraw signs and the whiteboard when their content changes. */
-  refresh(team: Team, agents: Agent[], dark: boolean) {
-    const signKey = `${team.name}|${agents.length}|${dark}`;
+  refresh(team: Team, agents: Agent[], dark: boolean, org = '') {
+    const signKey = `${team.name}|${agents.length}|${dark}|${org}`;
     if (signKey !== this.signKey) {
       this.signKey = signKey;
       const accent = teamAccent(team.hue).getStyle();
-      // Door sign: dark plate, light text.
+      // Door plate (plan 028, D195): the guide's dark surface, a thin edge in the team's
+      // colour, the organization in mono above the office's name.
       {
         const { ctx, canvas, texture } = this.signTex;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#1e2430';
+        ctx.fillStyle = '#131313';
         ctx.beginPath();
-        ctx.roundRect(4, 4, canvas.width - 8, canvas.height - 8, 28);
+        ctx.roundRect(4, 4, canvas.width - 8, canvas.height - 8, 6);
         ctx.fill();
         ctx.fillStyle = accent;
-        ctx.beginPath();
-        ctx.roundRect(36, 56, 80, 80, 18);
-        ctx.fill();
-        ctx.fillStyle = '#f4f6f8';
-        ctx.font = `700 86px ${UI_FONT}`;
+        ctx.fillRect(4, 4, 14, canvas.height - 8);
         ctx.textBaseline = 'middle';
-        ctx.fillText(fit(ctx, team.name, canvas.width - 190), 150, 100);
+        if (org) {
+          ctx.fillStyle = '#ad897e';
+          ctx.font = `500 30px ${MONO_FONT}`;
+          ctx.letterSpacing = '6px';
+          ctx.fillText(fit(ctx, org.toUpperCase(), canvas.width - 110), 56, 54);
+          ctx.letterSpacing = '0px';
+          ctx.fillStyle = '#e5e2e1';
+          ctx.font = `600 74px ${DISPLAY_FONT}`;
+          ctx.fillText(fit(ctx, team.name, canvas.width - 110), 54, 126);
+        } else {
+          ctx.fillStyle = '#e5e2e1';
+          ctx.font = `600 86px ${DISPLAY_FONT}`;
+          ctx.fillText(fit(ctx, team.name, canvas.width - 110), 54, 100);
+        }
         texture.needsUpdate = true;
       }
       // Floor decal: big letters, no plate.
@@ -246,14 +258,16 @@ export class TeamRoom {
         ctx.fillStyle = accent;
         ctx.globalAlpha = 0.9;
         ctx.beginPath();
-        ctx.roundRect(12, 74, 22, 116, 11);
+        ctx.rect(12, 74, 14, 116);
         ctx.fill();
-        ctx.fillStyle = dark ? 'rgba(232,236,242,0.78)' : 'rgba(30,36,48,0.72)';
-        ctx.font = `800 104px ${UI_FONT}`;
+        ctx.fillStyle = dark ? 'rgba(229,226,225,0.78)' : 'rgba(28,27,27,0.72)';
+        ctx.font = `700 104px ${DISPLAY_FONT}`;
         ctx.textBaseline = 'alphabetic';
         ctx.fillText(fit(ctx, team.name.toUpperCase(), 960), 60, 160);
-        ctx.font = `600 38px ${MONO_FONT}`;
-        ctx.fillText(`${agents.length} ${agents.length === 1 ? 'AGENT' : 'AGENTS'}`, 64, 222);
+        ctx.font = `500 36px ${MONO_FONT}`;
+        ctx.letterSpacing = '6px';
+        ctx.fillText(agents.length === 1 ? t('decal.agent') : t('decal.agents', { n: agents.length }), 64, 222);
+        ctx.letterSpacing = '0px';
         ctx.globalAlpha = 1;
         texture.needsUpdate = true;
       }
@@ -264,15 +278,17 @@ export class TeamRoom {
     if (boardKey !== this.boardKey) {
       this.boardKey = boardKey;
       const { ctx, canvas, texture } = this.boardTex;
-      ctx.fillStyle = '#fbfcfd';
+      ctx.fillStyle = '#fbfaf9';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = '#8a94a6';
-      ctx.font = `600 34px ${UI_FONT}`;
+      ctx.fillStyle = '#8a7a72';
+      ctx.font = `500 28px ${MONO_FONT}`;
+      ctx.letterSpacing = '5px';
       ctx.textBaseline = 'alphabetic';
-      ctx.fillText('Working on', 36, 66);
-      ctx.fillStyle = '#1e2430';
-      ctx.font = `700 54px ${UI_FONT}`;
-      const lines = wrap(ctx, team.task || 'No task posted yet', canvas.width - 72, 3);
+      ctx.fillText(t('board.title').toUpperCase(), 36, 66);
+      ctx.letterSpacing = '0px';
+      ctx.fillStyle = '#1c1b1b';
+      ctx.font = `600 54px ${DISPLAY_FONT}`;
+      const lines = wrap(ctx, team.task || t('board.none'), canvas.width - 72, 3);
       lines.forEach((l, i) => ctx.fillText(l, 36, 136 + i * 62));
       // Marker doodle: a hand-drawn underline.
       ctx.strokeStyle = teamAccent(team.hue).getStyle();
@@ -286,7 +302,7 @@ export class TeamRoom {
       agents.forEach((a, i) => {
         const x = 56 + i * 54;
         if (x > canvas.width - 30) return;
-        ctx.fillStyle = STATUS_COLORS[a.status];
+        ctx.fillStyle = statusColors('light')[a.status];
         ctx.beginPath();
         ctx.arc(x, 420, 19, 0, Math.PI * 2);
         ctx.fill();

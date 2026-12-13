@@ -1,62 +1,79 @@
-/* Agent Floor HUD in NexPatch's look (plan 027, D189): near-square surfaces (2–3 px),
-   pills stay pills, one accent (UI orange #ff571a), Inter / Space Grotesk / JetBrains Mono.
-   Status colours are semantic only. */
+/* Agent Floor in our company style (NexPatch plans 027 and 028).
+   The look comes from the installation's brand kit (D191): /brand/tokens.css sets the
+   --np-* tokens (plan 020's contract), loaded after this file, so its values win; the values
+   below are NexPatch's and stand in when there is no kit. The page always carries
+   data-theme, which the kit's tokens follow. Near-square surfaces (2 px), 1 px hairlines,
+   depth from glows rather than shadows, one accent (the installation's filled accent, set by
+   brand.ts as --accent), Space Grotesk / Inter / JetBrains Mono, mono eyebrows for labels.
+   Status colours are semantic only (D193). */
+
+:root {
+  --np-page: #ffffff;
+  --np-card: #f2efec;
+  --np-tile: #eae5e0;
+  --np-fg: #141312;
+  --np-muted: #604d45;
+  --np-line: rgba(0, 0, 0, 0.07);
+  --np-sep: rgba(0, 0, 0, 0.22);
+  --np-accent: #932d09;
+  --np-green: #115e2d;
+  --np-red: #9b1220;
+}
+
+:root[data-theme='dark'] {
+  --np-page: #131313;
+  --np-card: #201f1f;
+  --np-tile: #2a2a2a;
+  --np-fg: #e5e2e1;
+  --np-muted: #a69288;
+  --np-line: rgba(255, 255, 255, 0.07);
+  --np-sep: rgba(255, 255, 255, 0.18);
+  --np-accent: #ffb59e;
+  --np-green: #22c55e;
+  --np-red: #ffb4ab;
+}
 
 :root {
   --accent: #ff571a;
-  --accent-ink: #ffffff;
-  --text: #141821;
-  --text-2: #586172;
-  --text-3: #8a93a3;
-  --glass: rgba(255, 255, 255, 0.78);
-  --glass-strong: rgba(255, 255, 255, 0.88);
-  --glass-edge: rgba(255, 255, 255, 0.75);
-  --line: rgba(20, 24, 33, 0.08);
-  --fill: rgba(20, 24, 33, 0.05);
-  --fill-2: rgba(20, 24, 33, 0.09);
-  --code-bg: #0f131a;
-  --code-ink: #e6edf3;
-  --shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 10px 30px -8px rgba(32, 44, 66, 0.22), 0 2px 6px -2px rgba(32, 44, 66, 0.12);
-  --bg: #ebe7e3;
-  --scrim: rgba(18, 22, 30, 0.28);
-  --radius-panel: 3px;
+  /* Text on the filled accent: dark, as on the website's filled buttons. */
+  --accent-ink: #131313;
+  --bg: var(--np-page);
+  --text: var(--np-fg);
+  --text-2: var(--np-muted);
+  --text-3: color-mix(in srgb, var(--np-muted) 72%, var(--np-page));
+  --glass: color-mix(in srgb, var(--np-page) 80%, transparent);
+  --glass-strong: color-mix(in srgb, var(--np-page) 94%, transparent);
+  --glass-edge: var(--np-sep);
+  --line: var(--np-sep);
+  --fill: color-mix(in srgb, var(--np-fg) 5%, transparent);
+  --fill-2: color-mix(in srgb, var(--np-fg) 9%, transparent);
+  --focus: var(--np-accent);
+  --link: var(--np-accent);
+  --blue: #0559d4;
+  --waiting: #f59e0b;
+  --code-bg: #131313;
+  --code-ink: #e5e2e1;
+  /* No drop shadows (guide, layout): a hairline separates panels from the scene. */
+  --shadow: 0 0 0 0 transparent;
+  --glow: 0 0 15px color-mix(in srgb, var(--accent) 40%, transparent);
+  --scrim: rgba(19, 19, 19, 0.36);
+  --radius-panel: 2px;
   --radius-code: 2px;
+  --font-display: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+  --font-sans: 'Inter Variable', system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-mono);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --spring: cubic-bezier(0.34, 1.32, 0.64, 1);
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --text: #eef1f5;
-    --text-2: #a3acbb;
-    --text-3: #6f7889;
-    --glass: rgba(24, 28, 36, 0.66);
-    --glass-strong: rgba(26, 30, 38, 0.9);
-    --glass-edge: rgba(255, 255, 255, 0.09);
-    --line: rgba(255, 255, 255, 0.08);
-    --fill: rgba(255, 255, 255, 0.06);
-    --fill-2: rgba(255, 255, 255, 0.1);
-    --shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 14px 36px -10px rgba(0, 0, 0, 0.6), 0 2px 6px -2px rgba(0, 0, 0, 0.4);
-    --bg: #0b0e13;
-    --scrim: rgba(0, 0, 0, 0.5);
-    color-scheme: dark;
-  }
-}
-
 :root[data-theme='dark'] {
-  --text: #eef1f5;
-  --text-2: #a3acbb;
-  --text-3: #6f7889;
-  --glass: rgba(24, 28, 36, 0.66);
-  --glass-strong: rgba(26, 30, 38, 0.9);
-  --glass-edge: rgba(255, 255, 255, 0.09);
-  --line: rgba(255, 255, 255, 0.08);
-  --fill: rgba(255, 255, 255, 0.06);
-  --fill-2: rgba(255, 255, 255, 0.1);
-  --shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 14px 36px -10px rgba(0, 0, 0, 0.6), 0 2px 6px -2px rgba(0, 0, 0, 0.4);
-  --bg: #0b0e13;
-  --scrim: rgba(0, 0, 0, 0.5);
+  --glass: color-mix(in srgb, var(--np-card) 78%, transparent);
+  --glass-strong: color-mix(in srgb, var(--np-card) 94%, transparent);
+  --glass-edge: var(--np-line);
+  --line: rgba(255, 255, 255, 0.1);
+  --blue: #b1c5ff;
+  --scrim: rgba(0, 0, 0, 0.55);
   color-scheme: dark;
 }
 
@@ -71,7 +88,7 @@ body {
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font: 400 14px/1.45 'Inter Variable', system-ui, -apple-system, sans-serif;
+  font: 400 14px/1.45 var(--font-sans);
   -webkit-font-smoothing: antialiased;
   transition: background-color 400ms ease;
 }
@@ -108,8 +125,8 @@ button {
 .glass {
   background: var(--glass);
   /* A light blur: re-blurring a live 3D scene every frame is expensive. */
-  -webkit-backdrop-filter: blur(12px) saturate(160%);
-  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
   border: 1px solid var(--glass-edge);
   box-shadow: var(--shadow);
 }
@@ -125,7 +142,7 @@ button {
 @media (prefers-contrast: more) {
   .glass {
     background: var(--glass-strong);
-    border-color: var(--text-3);
+    border-color: var(--text-2);
   }
 }
 
@@ -207,14 +224,14 @@ button {
 }
 
 .brand-name {
-  font-family: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+  font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: -0.02em;
   font-size: 16px;
 }
 
 .brand-product {
-  font: 500 10px/1 'JetBrains Mono Variable', ui-monospace, monospace;
+  font: 500 10px/1 var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.18em;
   color: var(--text-3);
@@ -241,7 +258,7 @@ button {
 }
 
 .mode.live .pulse {
-  background: #22c55e;
+  background: var(--np-green);
   box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.5);
   animation: pulse 2.2s var(--ease-out) infinite;
 }
@@ -251,7 +268,7 @@ button {
 }
 
 .mode.connecting .pulse {
-  background: #f5a524;
+  background: var(--waiting);
   animation: blink 1s ease-in-out infinite;
 }
 
@@ -303,10 +320,9 @@ button {
 .icon-btn:focus-visible,
 .btn:focus-visible,
 .team-chip:focus-visible,
-.tab:focus-visible,
 .link-btn:focus-visible,
 .person:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -406,7 +422,7 @@ button {
 .team-chip .swatch {
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: 2px;
 }
 
 .team-chip .count {
@@ -418,17 +434,17 @@ button {
   border-radius: 999px;
   background: var(--fill-2);
   color: var(--text-2);
-  font: 600 11.5px/1 'JetBrains Mono Variable', ui-monospace, monospace;
+  font: 600 11.5px/1 var(--font-mono);
 }
 
 .team-chip .flag {
   position: absolute;
-  top: 6px;
-  left: 18px;
+  top: 5px;
+  left: 5px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #f5a524;
+  background: var(--waiting);
   box-shadow: 0 0 0 2px var(--glass-strong);
 }
 
@@ -487,7 +503,7 @@ button {
 }
 
 .world-chip:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -501,7 +517,7 @@ button {
   background: var(--fill-2);
   color: inherit;
   opacity: 0.8;
-  font: 600 11.5px/1 'JetBrains Mono Variable', ui-monospace, monospace;
+  font: 600 11.5px/1 var(--font-mono);
 }
 
 .world-chip .flag {
@@ -511,7 +527,7 @@ button {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #f5a524;
+  background: var(--waiting);
   box-shadow: 0 0 0 2px var(--glass-strong);
 }
 
@@ -582,7 +598,6 @@ button {
   border-radius: 999px;
   background: var(--glass-strong);
   border: 1px solid var(--glass-edge);
-  box-shadow: 0 4px 14px -6px rgba(20, 28, 44, 0.35);
   white-space: nowrap;
   font-size: 12.5px;
 }
@@ -620,11 +635,11 @@ button {
 
 .tag[data-status='waiting'] .tag-line,
 .tag[data-status='error'] .tag-line {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--status, #f5a524) 55%, transparent), 0 4px 14px -6px rgba(20, 28, 44, 0.35);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--status, var(--waiting)) 55%, transparent), 0 0 14px color-mix(in srgb, var(--status, var(--waiting)) 35%, transparent);
 }
 
 .tag[data-status='error'] {
-  --status: #ef4444;
+  --status: var(--np-red);
 }
 
 .tag .activity {
@@ -650,7 +665,7 @@ button {
 
 .tag.selected .tag-line {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent), 0 6px 18px -6px rgba(20, 28, 44, 0.4);
+  box-shadow: 0 0 0 1px var(--accent), var(--glow);
 }
 
 /* ---------------------------------------------------------------- speech bubbles */
@@ -662,10 +677,9 @@ button {
   transform-origin: 50% 100%;
   max-width: 240px;
   padding: 8px 12px 9px;
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--glass-strong);
   border: 1px solid var(--glass-edge);
-  box-shadow: 0 10px 28px -10px rgba(20, 28, 44, 0.45);
   font-size: 13px;
   line-height: 1.35;
   transition: opacity 220ms ease;
@@ -682,7 +696,7 @@ button {
   border-right: 1px solid var(--glass-edge);
   border-bottom: 1px solid var(--glass-edge);
   transform: translateX(-50%) rotate(45deg);
-  border-bottom-right-radius: 3px;
+  border-bottom-right-radius: 1px;
 }
 
 .bubble .to {
@@ -833,13 +847,13 @@ button {
 
 .source {
   color: var(--text-3);
-  font: 500 12px/1 'JetBrains Mono Variable', ui-monospace, monospace;
+  font: 500 12px/1 var(--font-mono);
 }
 
 .now {
   margin-top: 12px;
   padding: 12px 14px;
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--fill);
 }
 
@@ -853,7 +867,7 @@ button {
 .now-tool {
   margin: 6px 0 0;
   color: var(--text-3);
-  font: 500 12px/1 'JetBrains Mono Variable', ui-monospace, monospace;
+  font: 500 12px/1 var(--font-mono);
 }
 
 .links {
@@ -922,7 +936,7 @@ button {
 
 .history time {
   color: var(--text-3);
-  font: 500 11.5px/1 'JetBrains Mono Variable', ui-monospace, monospace;
+  font: 500 11.5px/1 var(--font-mono);
 }
 
 .h-kind {
@@ -934,7 +948,7 @@ button {
 }
 
 .k-tool {
-  background: #3b82f6;
+  background: var(--blue);
 }
 
 .k-message {
@@ -943,7 +957,7 @@ button {
 }
 
 .k-task {
-  background: #22c55e;
+  background: var(--np-green);
 }
 
 /* ---------------------------------------------------------------- empty state */
@@ -1014,7 +1028,7 @@ button {
   color: var(--accent-ink);
 }
 
-/* ---------------------------------------------------------------- connect sheet */
+/* ---------------------------------------------------------------- about sheet */
 
 .sheet-wrap {
   position: absolute;
@@ -1051,7 +1065,7 @@ button {
   max-height: calc(100dvh - 32px);
   overflow: auto;
   padding: 22px;
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--glass-strong);
   opacity: 0;
   transform: translateY(18px) scale(0.97);
@@ -1083,78 +1097,54 @@ button {
   max-width: 52ch;
 }
 
-.tabs {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--fill);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.tab {
-  flex: 1;
-  height: 32px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-2);
-  font-weight: 600;
-  font-size: 13px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 200ms ease, color 200ms ease;
-}
-
-.tab.active {
-  background: var(--glass-strong);
-  color: var(--text);
-  box-shadow: 0 1px 3px rgba(20, 28, 44, 0.14);
-}
-
-.step {
-  margin-top: 16px;
-}
-
-.step p {
-  margin: 0 0 6px;
-  font-weight: 600;
-  font-size: 13.5px;
-}
-
-.code {
-  position: relative;
-  border-radius: var(--radius-code);
-  background: var(--code-bg);
-  color: var(--code-ink);
-}
-
-.code pre {
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px 18px;
   margin: 0;
-  padding: 12px 48px 12px 14px;
-  overflow-x: auto;
-  font: 500 12.5px/1.6 'JetBrains Mono Variable', ui-monospace, monospace;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
-.code .copy {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 32px;
-  height: 32px;
-  color: #c9d1d9;
+.facts dt {
+  padding-top: 3px;
 }
 
-.code .copy:hover {
-  background: rgba(255, 255, 255, 0.08);
+.facts dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.55;
 }
 
-.note {
+.sheet-links {
   margin: 16px 0 0;
+}
+
+.sheet a {
+  color: var(--link);
+  font-weight: 550;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.sheet-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sheet-links .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.credit {
+  margin: 14px 0 0;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 @keyframes rise {
@@ -1230,10 +1220,10 @@ button {
   z-index: 20;
   margin: 0;
   padding: 8px 10px;
-  border-radius: 3px;
+  border-radius: 2px;
   background: rgba(0, 0, 0, 0.72);
   color: #9ef0b0;
-  font: 500 11px/1.5 'JetBrains Mono Variable', ui-monospace, monospace;
+  font: 500 11px/1.5 var(--font-mono);
   pointer-events: none;
 }
 
@@ -1260,4 +1250,187 @@ button {
 
 .in-app-mac .demo-note {
   top: 64px;
+}
+
+/* ---------------------------------------------------------------- company style (plan 028) */
+
+/* Labels as the guide's eyebrows: JetBrains Mono, uppercase, wide tracking. */
+.eyebrow {
+  margin: 0;
+  color: var(--text-3);
+  font: 500 10px/1.2 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+
+.mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.mode,
+.status-chip {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+}
+
+.who h2,
+.empty h2,
+.sheet h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.btn {
+  border-radius: 2px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.btn.primary,
+.link-btn {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn.primary:hover,
+.link-btn:hover {
+  filter: none;
+  box-shadow: var(--glow);
+}
+
+.link-btn {
+  border-radius: 2px;
+}
+
+.team-chip .swatch {
+  width: 3px;
+  height: 16px;
+  border-radius: 0;
+}
+
+.empty .eyebrow {
+  margin-bottom: 8px;
+}
+
+.sheet-head .eyebrow {
+  margin-bottom: 6px;
+}
+
+/* The replay world (a recorded team run, sped up): said under the top bar. */
+.replay-note {
+  position: absolute;
+  top: calc(max(16px, env(safe-area-inset-top)) + 54px);
+  left: 16px;
+  z-index: 5;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.replay-note .eyebrow {
+  color: var(--accent);
+}
+
+.is-replay:not(.is-demo) .replay-note {
+  display: inline-flex;
+  animation: rise 500ms var(--ease-out) both;
+}
+
+/* Until the first state arrives: the brand on the page colour, never an empty grey scene. */
+.loading {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: var(--bg);
+  color: var(--text);
+  transition: opacity 600ms var(--ease-out), visibility 0s linear 600ms;
+}
+
+.loading.gone {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.loading-mark {
+  display: block;
+  width: 56px;
+  height: 56px;
+  animation: nxp-pulse 2.4s var(--ease-out) infinite;
+}
+
+.loading-mark svg,
+.loading-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.loading-name {
+  font: 600 28px/1.1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.loading::after {
+  content: '';
+  width: 160px;
+  height: 2px;
+  background: linear-gradient(90deg, #ffb59e, #b1c5ff, #c7bfff);
+  background-size: 200% 100%;
+  animation: nxp-sweep 1.8s linear infinite;
+}
+
+@keyframes nxp-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes nxp-sweep {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Kiosk (wall screens, demos): the brand larger, nothing to click. */
+.kiosk .brand {
+  height: 52px;
+  padding: 0 16px;
+}
+
+.kiosk .brand-name {
+  font-size: 19px;
+}
+
+.kiosk .world-name.show {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+  font-family: var(--font-display);
+  font-size: 17px;
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-mark,
+  .loading::after {
+    animation: none;
+  }
 }

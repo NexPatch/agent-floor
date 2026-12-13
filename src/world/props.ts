@@ -1,5 +1,6 @@
 import { BoxGeometry, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, type BufferGeometry } from 'three';
 import { Kit } from './kit';
+import { BRAND } from '../brand';
 import { clay, G, themedMat } from './materials';
 import { clockMaterial, posterMaterial } from './textures';
 
@@ -10,16 +11,17 @@ import { clockMaterial, posterMaterial } from './textures';
 
 export const M = {
   white: () => clay('#f4f5f7', { roughness: 0.55 }),
-  offWhite: () => clay('#e6e8ec'),
-  black: () => clay('#22252b', { roughness: 0.45 }),
-  charcoal: () => clay('#3a3f48'),
+  // Warm neutrals after the NexPatch design guide (plan 028).
+  offWhite: () => clay('#ebe6e1'),
+  black: () => clay('#201f1f', { roughness: 0.45 }),
+  charcoal: () => clay('#3b3735'),
   // Fixed colours bake into one batched mesh; night comes from the lighting.
-  steel: () => clay('#9aa3ae', { roughness: 0.45 }),
+  steel: () => clay('#a39b95', { roughness: 0.45 }),
   wood: () => clay('#c9a77f', { roughness: 0.75 }),
   woodDark: () => clay('#8c6a4a', { roughness: 0.8 }),
   wall: () => themedMat('wall'),
   pot: () => clay('#d9d3c9'),
-  potDark: () => clay('#4a4f57'),
+  potDark: () => clay('#4d4845'),
   terracotta: () => clay('#c8734f'),
   soil: () => clay('#4b3a2c'),
   leaf: () => clay('#4f8a5b'),
@@ -28,12 +30,13 @@ export const M = {
   cork: () => clay('#c9a26b'),
   paper: () => clay('#fbfaf6', { roughness: 0.9 }),
   cardboard: () => clay('#c49a6c'),
-  screen: () => clay('#14181f', { roughness: 0.25 }),
-  fridge: () => clay('#dfe3e8', { roughness: 0.35 }),
+  screen: () => clay('#131313', { roughness: 0.25 }),
+  fridge: () => clay('#e5e0db', { roughness: 0.35 }),
   tableGreen: () => clay('#2f7d5b'),
 };
 
-export const FABRICS = ['#4a6fa5', '#7d8f69', '#c8734f', '#d6a84f', '#5b5f6b', '#9b6b8e', '#3f7f7a', '#b55a4c'];
+// Muted, warm fabrics: the accent belongs to the brand, not the furniture (plan 028, D193).
+export const FABRICS = ['#5b5652', '#7a6a5d', '#8a7f72', '#4f5d56', '#6e5a63', '#3f4a5a', '#a08a7a', '#55504c'];
 export const NOTE_COLORS = ['#ffe680', '#ffb3c1', '#a8e0ff', '#b9f2a1', '#ffd1a1'];
 const BOOKS = ['#3d5a80', '#e07a5f', '#f2cc8f', '#81b29a', '#6d597a', '#e9ecf1', '#264653', '#b56576', '#2a9d8f'];
 
@@ -509,7 +512,7 @@ export function island(k: Kit, x: number, z: number, ry: number, w = 2.2) {
 export function receptionDesk(k: Kit, x: number, z: number, ry: number, w = 2.8) {
   k.push(x, 0, z, ry);
   k.add(G.rbox(w, 1.05, 0.5, 0.04), M.white(), 0, 0.525, 0.3);
-  k.add(G.box(w - 0.1, 0.06, 0.02), clay('#ff571a'), 0, 0.82, 0.56, { cast: false });
+  k.add(G.box(w - 0.1, 0.06, 0.02), clay(BRAND.accent), 0, 0.82, 0.56, { cast: false });
   k.add(G.rbox(w + 0.1, 0.04, 0.62, 0.02), M.wood(), 0, 1.07, 0.3);
   k.add(G.rbox(w, 0.75, 0.6, 0.02), M.offWhite(), 0, 0.375, -0.2);
   k.add(G.rbox(0.5, 0.32, 0.03, 0.01), M.black(), -0.4, 1.05, -0.2, { ry: 0.2 });

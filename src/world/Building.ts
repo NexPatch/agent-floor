@@ -1,4 +1,5 @@
-import { Group, MeshStandardMaterial, PlaneGeometry, Vector3, type Camera } from 'three';
+import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Vector3, type Camera } from 'three';
+import { BRAND } from '../brand';
 import { disposeKit, Kit } from './kit';
 import { G } from './materials';
 import { damp } from './motion';
@@ -41,7 +42,7 @@ import {
   vendingMachine,
   waterCooler,
 } from './props';
-import { grass, logoMaterial, paving, planks, terrazzo } from './textures';
+import { grass, logoMaterial, paving, planks, terrazzo, wayLineTexture } from './textures';
 import { CORRIDOR, LOBBY_WIDTH, OFFICE_D, SEGMENT, WALL_H, type AmenityKind, type BuildingLayout } from './layout';
 
 const T = 0.16; // wall thickness
@@ -91,9 +92,18 @@ export class Building {
 
   // Tall exterior walls get their own material instances so they can fade.
   private wallFade = new MeshStandardMaterial({ roughness: 0.9, transparent: true });
-  private frameFade = new MeshStandardMaterial({ color: '#2f343c', roughness: 0.5, transparent: true });
+  private frameFade = new MeshStandardMaterial({ color: '#2a2827', roughness: 0.5, transparent: true });
   private westFade = new MeshStandardMaterial({ roughness: 0.9, transparent: true });
-  private westFrameFade = new MeshStandardMaterial({ color: '#2f343c', roughness: 0.5, transparent: true });
+  private westFrameFade = new MeshStandardMaterial({ color: '#2a2827', roughness: 0.5, transparent: true });
+  /**
+   * The wayfinding line (plan 028, D195): one thin line along the corridor floor in the
+   * guide's gradient (#ffb59e → #b1c5ff → #c7bfff; an installation's: accent → secondary →
+   * tertiary), from the lobby to the far end. Rule 3 of the guide: gradients for thin lines only.
+   */
+  private wayLine = new Mesh(
+    new PlaneGeometry(1, 1),
+    new MeshBasicMaterial({ map: wayLineTexture(), transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }),
+  );
   private floors = {
     planks: new MeshStandardMaterial({ map: planks(), roughness: 0.7 }),
     terrazzo: new MeshStandardMaterial({ map: terrazzo(), roughness: 0.35 }),
@@ -109,6 +119,15 @@ export class Building {
     this.layout = L;
     const t0 = performance.now();
     let built = 0;
+
+    const c = L.corridor;
+    if (!this.wayLine.parent) {
+      this.wayLine.rotation.x = -Math.PI / 2;
+      this.wayLine.renderOrder = 1;
+      this.root.add(this.wayLine);
+    }
+    this.wayLine.scale.set(Math.max(0.01, c.w - 0.6), 0.05, 1);
+    this.wayLine.position.set(c.x + 0.3, 0.014, c.z - c.d / 2 + 0.45);
 
     if (!this.lobby) {
       this.lobby = this.buildLobby();
@@ -170,13 +189,15 @@ export class Building {
     const p = PALETTES[theme];
     const night = theme === 'dark';
     for (const m of [this.wallFade, this.westFade]) m.color.set(p.wall);
-    this.floors.planks.color.set(night ? '#6e5a48' : '#e2c9a6');
-    this.floors.terrazzo.color.set(night ? '#5a5c60' : '#ffffff');
-    this.floors.grass.color.set(night ? '#2b3f2c' : '#8fbf7a');
-    this.floors.paving.color.set(night ? '#3c4048' : '#d9dce1');
-    this.floors.slab.color.set(night ? '#2a2f37' : '#c9ced6');
-    this.floors.carpetGrey.color.set(night ? '#2c313a' : '#b9c0ca');
-    this.floors.rubber.color.set(night ? '#2b3540' : '#7d9bb5');
+    (this.wayLine.material as MeshBasicMaterial).opacity = night ? 0.9 : 0.75;
+    // Warm neutrals in both themes (plan 028, D192): no blue-grey night.
+    this.floors.planks.color.set(night ? '#5e4d40' : '#e2c9a6');
+    this.floors.terrazzo.color.set(night ? '#4a4644' : '#ffffff');
+    this.floors.grass.color.set(night ? '#2c3a2a' : '#97b884');
+    this.floors.paving.color.set(night ? '#353231' : '#ddd8d3');
+    this.floors.slab.color.set(night ? '#262423' : '#cdc6c0');
+    this.floors.carpetGrey.color.set(night ? '#2e2b2a' : '#c2bab4');
+    this.floors.rubber.color.set(night ? '#2f2c2b' : '#8a7f78');
   }
 
   /** Fade the tall exterior walls when the camera swings behind them. */
@@ -363,9 +384,10 @@ export class Building {
     plantTall(k, lx - 3.4, Z0 + 0.8, 3);
     plantTall(k, lx + 4.3, Z0 + 0.8, 0);
     k.add(G.rbox(4.6, 0.02, 3.2, 0.02), M.charcoal(), lx + 0.4, 0.012, Z1 - 3.6, { cast: false });
-    sofa(k, lx + 0.4, Z1 - 2.3, Math.PI, 2.6, '#4a6fa5');
-    armchair(k, lx - 2.0, Z1 - 3.8, Math.PI / 2, '#c8734f');
-    armchair(k, lx + 2.8, Z1 - 3.8, -Math.PI / 2, '#d6a84f');
+    // Calm furniture: warm neutrals, the accent stays on the lamps (D193).
+    sofa(k, lx + 0.4, Z1 - 2.3, Math.PI, 2.6, '#3b3735');
+    armchair(k, lx - 2.0, Z1 - 3.8, Math.PI / 2, '#8a7f72');
+    armchair(k, lx + 2.8, Z1 - 3.8, -Math.PI / 2, '#8a7f72');
     coffeeTable(k, lx + 0.4, Z1 - 3.8, 0, 1.4, 0.7);
     plantTall(k, x0 + 0.9, Z1 - 0.9, 3);
     plantTall(k, lx + 4.4, Z1 - 0.9, 2);
@@ -374,7 +396,7 @@ export class Building {
     k.add(G.rbox(1.4, 0.02, 2.4, 0.02), M.charcoal(), x0 + 0.9, 0.012, 0, { cast: false });
     waterCooler(k, x0 + 0.5, -2.6, Math.PI / 2);
     kanban(k, x0 + 0.04, 1.6, 3.2, Math.PI / 2, 1.6);
-    for (const x of [lx - 2.5, lx + 0.6, lx + 3.4]) pendant(k, x, Z0 + 3.6, 2.4, '#ff571a');
+    for (const x of [lx - 2.5, lx + 0.6, lx + 3.4]) pendant(k, x, Z0 + 3.6, 2.4, BRAND.accent);
     hangingPlant(k, lx - 3.4, Z1 - 2.4, 2.0);
     hangingPlant(k, lx + 4.3, -4.2, 2.1);
     for (const z of [-CORRIDOR / 2, CORRIDOR / 2]) k.add(G.rbox(0.4, WALL_H, 0.4, 0.04), M.offWhite(), x0 + LOBBY_WIDTH, WALL_H / 2, z);
@@ -476,9 +498,9 @@ export class Building {
       case 'lounge': {
         const rx = 0.2;
         k.add(G.rbox(4.8, 0.02, 3.6, 0.03), M.charcoal(), rx, 0.012, -0.4, { cast: false });
-        sofa(k, rx, -2.1, 0, 2.8, '#3f7f7a');
-        armchair(k, rx - 2.3, -0.2, Math.PI / 2, '#d6a84f');
-        armchair(k, rx + 2.6, -0.2, -Math.PI / 2, '#b55a4c');
+        sofa(k, rx, -2.1, 0, 2.8, '#4f5d56');
+        armchair(k, rx - 2.3, -0.2, Math.PI / 2, '#8a7f72');
+        armchair(k, rx + 2.6, -0.2, -Math.PI / 2, '#7a6a5d');
         coffeeTable(k, rx, -0.4, 0, 1.4, 0.7);
         tv(k, rx, 1.6, Math.PI);
         beanbag(k, w / 2 - 1.0, 2.2);
@@ -499,7 +521,7 @@ export class Building {
         vendingMachine(k, w / 2 - 0.6, back + 0.6, 0);
         plantTall(k, -w / 2 + 0.5, back + 0.5);
         boxes(k, w / 2 - 0.6, d / 2 - 0.8, 0.3);
-        for (const x of [-0.8, 0.8]) pendant(k, x, -0.4, 2.3, '#ff571a');
+        for (const x of [-0.8, 0.8]) pendant(k, x, -0.4, 2.3, BRAND.accent);
         break;
       }
       case 'booths': {

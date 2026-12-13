@@ -40,7 +40,8 @@ import { applyThemeToMaterials } from './materials';
 import { prefersReducedMotion } from './motion';
 import { avatarUrl } from '../core/server';
 import { REC } from './quality';
-import { PALETTES, teamAccent, type ThemeName } from './palette';
+import { PALETTES, refreshPalette, teamAccent, type ThemeName } from './palette';
+import { BRAND } from '../brand';
 import { TeamRoom } from './TeamRoom';
 import { setDeskLamps, Workstation } from './Workstation';
 
@@ -148,7 +149,7 @@ export class World {
     this.sun.shadow.radius = 4;
     this.scene.add(this.sun, this.sun.target);
     for (let i = 0; i < 6; i++) {
-      const l = new PointLight('#ffd7a8', 0, 14, 1.6);
+      const l = new PointLight('#ffd9b8', 0, 14, 1.6);
       l.position.set(0, -50, 0);
       this.nightLights.push(l);
       this.scene.add(l);
@@ -209,6 +210,7 @@ export class World {
 
   setTheme(theme: ThemeName) {
     this.theme = theme;
+    refreshPalette(theme);
     const p = PALETTES[theme];
     this.scene.background = skyTexture(p.skyHorizon, p.sky);
     this.scene.fog = new Fog(p.sky, 80, 260);
@@ -353,6 +355,14 @@ export class World {
   }
 
   /** Redraw door signs and whiteboards (cheap: each room skips when nothing changed). */
+  /** The organization on screen, written on every office's door plate (plan 028, D195). */
+  private worldName = '';
+  setWorldName(name: string) {
+    if (name === this.worldName) return;
+    this.worldName = name;
+    this.refreshRooms();
+  }
+
   private refreshRooms() {
     if (!this.state) return;
     const byTeam = new Map<string, Agent[]>();
@@ -362,7 +372,7 @@ export class World {
     }
     for (const r of this.rooms.values()) {
       const team = this.state.teams[r.id];
-      if (team) r.refresh(team, byTeam.get(r.id) || [], this.theme === 'dark');
+      if (team) r.refresh(team, byTeam.get(r.id) || [], this.theme === 'dark', this.worldName);
     }
   }
 
@@ -419,7 +429,7 @@ export class World {
     from.character.lookAtWorld(b, 2.6, true);
     this.cb.onMessage(effect.from, effect.to, effect.text);
     const team = this.state?.teams[from.team];
-    const color = team ? teamAccent(team.hue).getStyle() : '#ff571a';
+    const color = team ? teamAccent(team.hue).getStyle() : BRAND.accent;
     this.courier.send(a.add(new Vector3(0, 0.35, 0)), b.add(new Vector3(0, 0.35, 0)), color, this.reduced, () => {
       to.character.lookAtWorld(from.character.headWorld(), 1.8);
       this.courier.ripple(to.character.root.getWorldPosition(new Vector3()), color);

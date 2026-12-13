@@ -1,7 +1,9 @@
 import { MeshBasicMaterial } from 'three';
 import type { Agent, Status } from '../../shared/protocol';
-import { STATUS_COLORS, STATUS_LABEL } from './palette';
-import { fit, makeCanvas, MONO_FONT, roundRect, UI_FONT, wrap } from './text';
+import { statusColors, statusLabel } from './palette';
+import { BRAND, drawMark } from '../brand';
+import { t } from '../i18n';
+import { DISPLAY_FONT, fit, makeCanvas, MONO_FONT, roundRect, UI_FONT, wrap } from './text';
 import { REC } from './quality';
 
 const RES = REC ? 2 : 1;
@@ -10,7 +12,12 @@ const W = 512;
 const H = 320;
 
 // Syntax-ish colours for the fake code scroll. Muted so the activity text leads.
-const CODE = ['#7aa2f7', '#9ece6a', '#e0af68', '#bb9af7', '#7dcfff', '#c0caf5', '#565f89'];
+// In the guide's tones (plan 028, D193).
+const CODE = ['#ffb59e', '#b1c5ff', '#c7bfff', '#e5e2e1', '#ad897e', '#6b5d57', '#e6beb2'];
+// Screens are dark in both themes: the guide's dark surfaces.
+const INK = '#131313';
+const BAR = '#201f1f';
+const TEXT = '#e5e2e1';
 
 /**
  * The monitor on each desk. Draws the agent's live state into a canvas texture.
@@ -46,9 +53,9 @@ export class Screen {
   private draw(agent: Agent, time: number) {
     const c = this.ctx;
     const status: Status = agent.status;
-    const color = STATUS_COLORS[status];
+    const color = statusColors('dark')[status];
 
-    c.fillStyle = status === 'error' ? '#2a0f12' : status === 'waiting' ? '#2a1f0b' : '#0d1117';
+    c.fillStyle = status === 'error' ? '#2a1413' : status === 'waiting' ? '#2a1f0b' : INK;
     c.fillRect(0, 0, W, H);
 
     if (status === 'idle' || status === 'offline' || status === 'done') {
@@ -58,24 +65,24 @@ export class Screen {
     }
 
     // Title bar: tool + status
-    c.fillStyle = '#161b22';
+    c.fillStyle = BAR;
     c.fillRect(0, 0, W, 54);
     c.fillStyle = color;
-    roundRect(c, 20, 17, 20, 20, 6);
+    roundRect(c, 20, 17, 20, 20, 2);
     c.fill();
     c.font = `600 24px ${UI_FONT}`;
-    c.fillStyle = '#e6edf3';
+    c.fillStyle = TEXT;
     c.textBaseline = 'middle';
-    c.fillText(fit(c, agent.tool || STATUS_LABEL[status], 300), 54, 28);
+    c.fillText(fit(c, agent.tool || statusLabel(status), 300), 54, 28);
     c.font = `500 18px ${MONO_FONT}`;
     c.fillStyle = color;
     c.textAlign = 'right';
-    c.fillText(STATUS_LABEL[status].toUpperCase(), W - 20, 28);
+    c.fillText(statusLabel(status).toUpperCase(), W - 20, 28);
     c.textAlign = 'left';
 
     // Activity, large
     c.font = `500 27px ${UI_FONT}`;
-    c.fillStyle = '#f0f3f6';
+    c.fillStyle = TEXT;
     const lines = wrap(c, agent.activity || '', W - 40, 2);
     lines.forEach((l, i) => c.fillText(l, 20, 90 + i * 34));
 
@@ -97,7 +104,7 @@ export class Screen {
       c.fillStyle = color;
       c.font = `700 30px ${UI_FONT}`;
       c.textAlign = 'center';
-      c.fillText(status === 'waiting' ? 'Waiting for you' : 'Something broke', W / 2, top + (H - top) / 2);
+      c.fillText(status === 'waiting' ? t('screen.waiting') : t('screen.error'), W / 2, top + (H - top) / 2);
       c.textAlign = 'left';
     }
     this.texture.needsUpdate = true;
@@ -116,14 +123,14 @@ export class Screen {
         if (x + w > W - 20) break;
         c.fillStyle = CODE[(n * 5 + p * 3 + this.seed) % CODE.length];
         c.globalAlpha = 0.85;
-        roundRect(c, x, top + r * lineH + 4, w, 10, 4);
+        roundRect(c, x, top + r * lineH + 4, w, 10, 2);
         c.fill();
         x += w + 10;
       }
     }
     c.globalAlpha = 1;
     // Caret
-    c.fillStyle = '#e6edf3';
+    c.fillStyle = TEXT;
     c.fillRect(20, top + rows * lineH - 6, 10, 16);
   }
 
@@ -132,18 +139,22 @@ export class Screen {
     // Calm screensaver: a soft glow that drifts slowly.
     const gx = W / 2 + Math.sin(time * 0.3 + this.seed) * 90;
     const g = c.createRadialGradient(gx, H / 2, 10, gx, H / 2, 260);
-    g.addColorStop(0, status === 'done' ? 'rgba(34,197,94,0.28)' : 'rgba(120,140,170,0.16)');
+    g.addColorStop(0, status === 'done' ? 'rgba(34,197,94,0.24)' : 'rgba(255,181,158,0.10)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
+    // The mark, quietly, above the state (plan 028, D195).
+    c.globalAlpha = status === 'offline' ? 0.45 : 0.85;
+    drawMark(c, W / 2 - 28, H / 2 - 104, 56);
+    c.globalAlpha = 1;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillStyle = color;
-    c.font = `700 40px ${UI_FONT}`;
-    c.fillText(status === 'done' ? 'Done' : status === 'offline' ? 'Signed out' : 'Idle', W / 2, H / 2 - 10);
+    c.font = `600 36px ${DISPLAY_FONT}`;
+    c.fillText(status === 'done' ? t('screen.done') : status === 'offline' ? t('screen.offline') : t('screen.idle'), W / 2, H / 2 + 6);
     c.font = `500 20px ${MONO_FONT}`;
-    c.fillStyle = 'rgba(230,237,243,0.55)';
-    c.fillText(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), W / 2, H / 2 + 34);
+    c.fillStyle = 'rgba(229,226,225,0.55)';
+    c.fillText(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), W / 2, H / 2 + 50);
     c.textAlign = 'left';
   }
 
@@ -162,48 +173,48 @@ export function sideScreenMaterial(i: number) {
   const { ctx, texture } = makeCanvas(256, 160);
   if (k === 0) {
     // Docs page
-    ctx.fillStyle = '#f6f8fa';
+    ctx.fillStyle = '#f6f4f3';
     ctx.fillRect(0, 0, 256, 160);
-    ctx.fillStyle = '#1e2430';
+    ctx.fillStyle = '#1c1b1b';
     ctx.fillRect(16, 16, 120, 12);
-    ctx.fillStyle = '#c9d1d9';
+    ctx.fillStyle = '#d9d1cb';
     for (let y = 40; y < 150; y += 12) ctx.fillRect(16, y, 140 + ((y * 7) % 80), 5);
-    ctx.fillStyle = '#ff571a';
+    ctx.fillStyle = BRAND.accent;
     ctx.fillRect(16, 100, 60, 5);
   } else if (k === 1) {
     // Terminal
-    ctx.fillStyle = '#0b0f14';
+    ctx.fillStyle = INK;
     ctx.fillRect(0, 0, 256, 160);
     ctx.font = `600 13px ${MONO_FONT}`;
     const lines = ['$ npm test', '  ✓ cart totals', '  ✓ checkout flow', '  ✓ refunds', 'Tests 48 passed', '$ git push', '$ _'];
     lines.forEach((l, i) => {
-      ctx.fillStyle = l.startsWith('$') ? '#9ece6a' : l.includes('✓') ? '#7dcfff' : '#c0caf5';
+      ctx.fillStyle = l.startsWith('$') ? '#ffb59e' : l.includes('✓') ? '#22c55e' : TEXT;
       ctx.fillText(l, 12, 22 + i * 19);
     });
   } else if (k === 2) {
     // Pull request diff
-    ctx.fillStyle = '#0d1117';
+    ctx.fillStyle = INK;
     ctx.fillRect(0, 0, 256, 160);
     for (let y = 10; y < 160; y += 11) {
       const add = (y * 13) % 5 === 0;
       const del = (y * 7) % 6 === 0;
       ctx.fillStyle = add ? 'rgba(46,160,67,0.35)' : del ? 'rgba(248,81,73,0.3)' : 'transparent';
       ctx.fillRect(0, y - 2, 256, 10);
-      ctx.fillStyle = add ? '#7ee787' : del ? '#ffa198' : '#8b949e';
+      ctx.fillStyle = add ? '#86efac' : del ? '#ffb4ab' : '#ad897e';
       ctx.fillRect(14, y, 40 + ((y * 17) % 150), 5);
     }
   } else {
     // A metrics chart
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, 256, 160);
-    ctx.strokeStyle = '#e5e7eb';
+    ctx.strokeStyle = '#e5e2e1';
     for (let y = 30; y < 150; y += 30) {
       ctx.beginPath();
       ctx.moveTo(16, y);
       ctx.lineTo(240, y);
       ctx.stroke();
     }
-    ctx.strokeStyle = '#3b82f6';
+    ctx.strokeStyle = BRAND.secondary;
     ctx.lineWidth = 3;
     ctx.beginPath();
     for (let x = 16; x <= 240; x += 16) ctx.lineTo(x, 120 - Math.sin(x / 30) * 30 - x / 6);
