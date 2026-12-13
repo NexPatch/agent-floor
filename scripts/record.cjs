@@ -5,8 +5,11 @@
 //
 //   STORY=reel    FFMPEG=$(which ffmpeg) npx electron scripts/record.cjs marketing/reel.mp4
 //   STORY=trailer FFMPEG=$(which ffmpeg) npx electron scripts/record.cjs marketing/trailer.mp4
+//   STORY=showroom EVENTS=events.json FFMPEG=$(which ffmpeg) npx electron scripts/record.cjs marketing/showroom.mp4
 //
-// Needs a running floor (agent-floor start). Uses the in-browser demo agents.
+// Needs a running floor (agent-floor start). reel and trailer use the in-browser demo agents;
+// showroom plays a real AgenticOS team run (NexPatch plan 025): EVENTS is the timeline the
+// infra replay builds (`[[seconds, event], ...]`, stacks/floor/config/replay.py build()).
 const { app, BrowserWindow, nativeTheme } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -19,6 +22,7 @@ const FORMATS = {
   // CSS size, render scale, delivery size. The render size is also kept as a master.
   reel: { cssW: 540, cssH: 960, scale: 4, outW: 1080, outH: 1920 },
   trailer: { cssW: 1920, cssH: 1080, scale: 2, outW: 1920, outH: 1080 },
+  showroom: { cssW: 540, cssH: 960, scale: 4, outW: 1080, outH: 1920 },
 };
 const F = FORMATS[STORY];
 if (!F) throw new Error(`Unknown STORY ${STORY}`);
@@ -93,10 +97,10 @@ const OVERLAY_CSS = `
   }
 `;
 
-const card = (id, sub, extra = '') => `
+const card = (id, sub, extra = '', title = 'Agent Floor') => `
   <div class="rc" id="${id}"><div class="inner">
     <div class="mark"><i></i><i></i><i></i><i></i></div>
-    <h1>Agent Floor</h1>
+    <h1>${title}</h1>
     <div class="sub">${sub}</div>${extra}
   </div></div>`;
 
@@ -117,6 +121,97 @@ const betweenOffices = (dx, dy, dz) =>
   `(() => { __store.select(null); const a = __floor.rooms.get('checkout-redesign').center, b = __floor.rooms.get('auth-service').center; const t = a.clone().add(b).multiplyScalar(0.5); t.y = 0.8; const p = t.clone(); p.x += ${dx}; p.y += ${dy}; p.z += ${dz}; __floor.flyTo(t, p, null); })()`;
 const outro = (sub) =>
   card('outro', sub, '<div class="cmd">npm i -g agent-floor</div><div class="url">github.com/develop212/agent-floor</div>');
+
+// ------------------------------------------------------------------ showroom (a real team run)
+// NexPatch plan 025: Leon's sales team answers an inquiry in AgenticOS. The run took 13 minutes;
+// ANCHORS map run seconds to video seconds piecewise, so each hand-over gets screen time.
+
+const DE = [
+  [/^Result handed back$/, 'Ergebnis zurück'], [/^Updating the plan$/, 'Plan aktualisiert'], [/^Planning$/, 'Plant'],
+  [/^Looking through the project$/, 'Sieht ins Projekt'], [/^Reading (.*)$/, 'Liest $1'], [/^Writing (.*)$/, 'Schreibt $1'],
+  [/^Working$/, 'Arbeitet'], [/^Done$/, 'Fertig'],
+];
+const de = (t) => (typeof t === 'string' ? DE.reduce((s, [re, to]) => s.replace(re, to), t) : t);
+const ROLES = { Leon: 'Teamleitung', Rita: 'Recherche', Cem: 'CRM', Arne: 'Angebot', Kim: 'Termine', Pia: 'Prüfung' };
+
+function showroomStory() {
+  const raw = JSON.parse(fs.readFileSync(path.resolve(process.env.EVENTS || 'events.json'), 'utf8'));
+  // Short ids and names: the run ids mean nothing on screen.
+  const ids = new Map();
+  const names = new Map();
+  for (const [, e] of raw) if (e.type === 'join') names.set(e.agent, e.name);
+  const id = (a) => {
+    if (!a) return a;
+    if (!ids.has(a)) {
+      const n = (names.get(a) || 'agent').toLowerCase();
+      const k = [...ids.values()].filter((v) => v.startsWith(n)).length;
+      ids.set(a, k ? `${n}-${k + 1}` : n);
+    }
+    return ids.get(a);
+  };
+  const lead = raw[0][1].agent;
+  const leadEnd = raw[raw.length - 1][0];
+  const joins = raw.filter(([, e]) => e.type === 'join' && e.agent !== lead).map(([t, e]) => [t, e.name]);
+  const at = (name, n = 1) => joins.filter(([, w]) => w === name)[n - 1][0];
+  // Run seconds -> video seconds: reading the mail, the two waves, Pia's refusal, the fix, the end.
+  const ANCHORS = [
+    [0, 2.0], [at('Rita'), 4.6], [at('Arne'), 7.8], [at('Pia'), 10.2],
+    [at('Arne', 2) - 14, 14.0], [at('Pia', 2), 16.6], [at('Cem', 2), 18.6], [leadEnd, 21.4],
+  ];
+  const map = (t) => {
+    for (let i = 1; i < ANCHORS.length; i++) {
+      const [r0, v0] = ANCHORS[i - 1], [r1, v1] = ANCHORS[i];
+      if (t <= r1) return v0 + ((t - r0) / Math.max(r1 - r0, 1e-6)) * (v1 - v0);
+    }
+    return ANCHORS[ANCHORS.length - 1][1];
+  };
+  const pia1 = raw.find(([, e]) => e.type === 'join' && e.name === 'Pia')[1].agent;
+  const beats = [];
+  for (const [t, e] of raw) {
+    const o = { ...e, agent: id(e.agent), team: 'Vertrieb' };
+    if (o.to) o.to = id(o.to);
+    if (o.parent) o.parent = id(o.parent);
+    if (o.name) o.role = ROLES[o.name] || o.role;
+    if (o.activity) o.activity = de(o.activity);
+    if (o.text) o.text = de(o.text);
+    // Pia's first review answered „FREIGABE: nein" (the customer's name was misspelt); the
+    // timeline only knows „done", so her desk shows the refusal she actually wrote.
+    if (e.agent === pia1 && e.type === 'status') Object.assign(o, { status: 'error', activity: 'FREIGABE: nein – Firmenname falsch' });
+    if (e.agent === pia1 && e.type === 'message') o.text = 'Zurück an Arne: Firmenname falsch';
+    beats.push([map(t), ev(o)]);
+  }
+  const leadId = id(lead);
+  const team = `__floor.focusTeam('vertrieb')`;
+  beats.push(
+    [0, show('title')],
+    [1.5, off('title')],
+    [1.7, say('Eine Anfrage kommt rein.', '„KI-Training für 50 Führungskräfte“')],
+    [2.4, `__floor.focusAgent('${leadId}')`],
+    [3.8, say('Leon verteilt die Arbeit.', 'Kein Prompt. Keine Anweisung.')],
+    [4.7, team],
+    [4.8, say('Recherche und CRM, gleichzeitig.', 'Rita · Cem')],
+    [7.9, say('Angebot und Termine.', 'Arne · Kim')],
+    [10.3, say('Pia prüft das Angebot …')],
+    [13.9, say('… und schickt es zurück.', 'Firmenname falsch geschrieben')],
+    [15.3, say('Arne korrigiert. Pia gibt frei.')],
+    [18.7, `__floor.focusAgent('${leadId}')`],
+    [18.8, say('Bereit zur Freigabe.', 'Angebot · Termine · CRM · Antwort-Entwurf')],
+    [21.8, hush],
+    [21.9, on('outro')],
+  );
+  beats.sort((a, b) => a[0] - b[0]);
+  return {
+    warmup: 1,
+    length: 25,
+    url: '/?stats&rec',
+    overlay:
+      card('title', 'Eine Anfrage. Sechs Agenten.', '', 'AgenticOS') +
+      '<div class="cap" id="cap"></div>' +
+      card('outro', 'AgenticOS · 13 Minuten Teamarbeit in 25 Sekunden',
+        '<div class="url">Beispielfirma und Beispielpreise, alles erfunden</div>', '0 Anweisungen.<br>1 Ergebnis.'),
+    beats,
+  };
+}
 
 const STORIES = {
   // 25 seconds, vertical, fast cuts.
@@ -196,7 +291,7 @@ const STORIES = {
 // ------------------------------------------------------------------ recording
 
 app.whenReady().then(async () => {
-  const story = STORIES[STORY];
+  const story = STORY === 'showroom' ? showroomStory() : STORIES[STORY];
   nativeTheme.themeSource = 'light';
   fs.mkdirSync(path.dirname(out), { recursive: true });
 
@@ -279,7 +374,7 @@ app.whenReady().then(async () => {
   const done = ff ? new Promise((r) => ff.on('close', r)) : Promise.resolve(0);
   const write = (buf) => new Promise((r) => (ff.stdin.write(buf) ? r() : ff.stdin.once('drain', r)));
 
-  await win.loadURL(`http://127.0.0.1:${PORT}/?demo&stats&rec`);
+  await win.loadURL(`http://127.0.0.1:${PORT}${story.url || '/?demo&stats&rec'}`);
   const js = (code) => win.webContents.executeJavaScript(code);
   await win.webContents.insertCSS(OVERLAY_CSS);
   await js(`(() => { const d = document.createElement('div'); d.id = 'rec'; d.innerHTML = ${JSON.stringify(story.overlay)}; document.body.append(d);
@@ -288,7 +383,7 @@ app.whenReady().then(async () => {
     document.body.append(m); })()`);
 
   // Let the demo settle (agents walk in and sit down) before the video starts.
-  if (STORY === 'reel') await js(`__floor.safeArea = { x: 0.8, y: 0.6 }`);
+  if (F.cssH > F.cssW) await js(`__floor.safeArea = { x: 0.8, y: 0.6 }`);
   const dt = 1000 / FPS;
   const beats = [...story.beats];
   const warm = Math.round(story.warmup * FPS);
