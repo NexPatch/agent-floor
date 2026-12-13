@@ -305,10 +305,17 @@ export class World {
         desk.setSeat(seat, true);
         if (instant || this.reduced) character.setSeat(seat, true);
         else character.arrive(room.entry, seat);
+        character.routeKey = routeKey(room, seat);
         s = { character, desk, team: agent.team, leaving: false };
         this.agents.set(agent.id, s);
       } else {
         s.desk.setSeat(seat);
+        const key = routeKey(room, seat);
+        if (key !== s.character.routeKey) {
+          // A new layout while walking: plan the rest of the way around the new walls (plan 027, D186).
+          s.character.replan(room.entry, seat, room.d);
+          s.character.routeKey = key;
+        }
         s.character.setSeat(seat);
       }
       s.character.setStatus(agent.status);
@@ -318,6 +325,18 @@ export class World {
 
     // Departures: anyone no longer in state walks out.
     for (const id of this.agents.keys()) if (!state.agents[id]) this.depart(id);
+    // Someone already on the way out whose office changed shape re-plans the way to the door.
+    for (const s of this.agents.values()) {
+      if (!s.leaving) continue;
+      const room = this.layout.get(s.team);
+      const seat = s.character.currentSeat;
+      if (!room || !seat) continue;
+      const key = routeKey(room, seat);
+      if (key !== s.character.routeKey) {
+        s.character.replan(room.entry, seat, room.d);
+        s.character.routeKey = key;
+      }
+    }
 
     this.refreshRooms();
     this.shadowDirty = true;
@@ -355,7 +374,12 @@ export class World {
     // Walk back out the way they came: through the office door, down the corridor, out the front.
     const exit: [number, number][] = room ? [...room.entry].reverse() : [[0, 6]];
     if (this.reduced) return this.dropAgent(id);
-    s.character.leave(exit, () => this.dropAgent(id));
+    const wasWalking = s.character.leave(exit, () => this.dropAgent(id));
+    const seat = s.character.currentSeat;
+    if (wasWalking && room && seat) {
+      s.character.replan(room.entry, seat, room.d);
+      s.character.routeKey = routeKey(room, seat);
+    }
   }
 
   private dropAgent(id: string) {
@@ -395,7 +419,7 @@ export class World {
     from.character.lookAtWorld(b, 2.6, true);
     this.cb.onMessage(effect.from, effect.to, effect.text);
     const team = this.state?.teams[from.team];
-    const color = team ? teamAccent(team.hue).getStyle() : '#ff5f2e';
+    const color = team ? teamAccent(team.hue).getStyle() : '#ff571a';
     this.courier.send(a.add(new Vector3(0, 0.35, 0)), b.add(new Vector3(0, 0.35, 0)), color, this.reduced, () => {
       to.character.lookAtWorld(from.character.headWorld(), 1.8);
       this.courier.ripple(to.character.root.getWorldPosition(new Vector3()), color);
@@ -803,3 +827,7 @@ function floorTexture() {
   return t;
 }
 
+/** What a walk depends on: the office's size and door, and the seat's position. */
+function routeKey(room: RoomLayout, seat: { x: number; z: number }) {
+  return `${room.w.toFixed(2)}|${room.doorX.toFixed(2)}|${room.entry.map((p) => p.map((v) => v.toFixed(2)).join(',')).join(';')}|${seat.x.toFixed(2)},${seat.z.toFixed(2)}`;
+}

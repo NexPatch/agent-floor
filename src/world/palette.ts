@@ -27,15 +27,15 @@ export interface WorldPalette {
 
 export const PALETTES: Record<ThemeName, WorldPalette> = {
   light: {
-    sky: '#e7ebf0',
-    skyHorizon: '#f4f6f8',
-    floor: '#e9edf1',
-    wall: '#f7f8fa',
-    wallTrim: '#d9dee5',
+    sky: '#ebe7e3',
+    skyHorizon: '#f6f4f3',
+    floor: '#ece8e4',
+    wall: '#f8f6f4',
+    wallTrim: '#e0dad5',
     wood: '#c9a77f',
     woodDark: '#8c6a4a',
     metal: '#9aa3ae',
-    chair: '#2d3340',
+    chair: '#1c1b1b',
     screenOff: '#1b1f27',
     hemiSky: '#ffffff',
     hemiGround: '#c4ccd6',
@@ -91,7 +91,7 @@ export const STATUS_LABEL: Record<Status, string> = {
   offline: 'Left',
 };
 
-export const ACCENT = '#ff5f2e';
+export const ACCENT = '#ff571a';
 
 /** Shirt colours, keyed by role so the same role looks the same in every team. */
 const SHIRTS = ['#3d5a80', '#e07a5f', '#81b29a', '#f2cc8f', '#6d597a', '#457b9d', '#e76f51', '#2a9d8f', '#bc6c25', '#577590', '#d62828', '#4d908e'];
@@ -108,7 +108,7 @@ export function hash(value: string) {
 }
 
 const ROLE_SHIRT: Record<string, string> = {
-  lead: '#ff5f2e',
+  lead: '#ff571a',
 };
 
 export function shirtFor(role: string) {

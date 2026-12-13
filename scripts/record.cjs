@@ -5,8 +5,11 @@
 //
 //   STORY=reel    FFMPEG=$(which ffmpeg) npx electron scripts/record.cjs marketing/reel.mp4
 //   STORY=trailer FFMPEG=$(which ffmpeg) npx electron scripts/record.cjs marketing/trailer.mp4
+//   STORY=showroom EVENTS=events.json FFMPEG=$(which ffmpeg) npx electron scripts/record.cjs marketing/showroom.mp4
 //
-// Needs a running floor (agent-floor start). Uses the in-browser demo agents.
+// Needs a running floor (agent-floor start). reel and trailer use the in-browser demo agents;
+// showroom plays a real AgenticOS team run (NexPatch plan 025): EVENTS is the timeline the
+// infra replay builds (`[[seconds, event], ...]`, stacks/floor/config/replay.py build()).
 const { app, BrowserWindow, nativeTheme } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -19,6 +22,7 @@ const FORMATS = {
   // CSS size, render scale, delivery size. The render size is also kept as a master.
   reel: { cssW: 540, cssH: 960, scale: 4, outW: 1080, outH: 1920 },
   trailer: { cssW: 1920, cssH: 1080, scale: 2, outW: 1920, outH: 1080 },
+  showroom: { cssW: 540, cssH: 960, scale: 4, outW: 1080, outH: 1920 },
 };
 const F = FORMATS[STORY];
 if (!F) throw new Error(`Unknown STORY ${STORY}`);
@@ -35,7 +39,7 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 
 const OVERLAY_CSS = `
   .stats, .demo-note, .hint, .mode { display: none !important; }
-  #rec { position: fixed; inset: 0; z-index: 50; pointer-events: none; font-family: 'Geist Variable', system-ui, sans-serif; }
+  #rec { position: fixed; inset: 0; z-index: 50; pointer-events: none; font-family: 'Inter Variable', system-ui, sans-serif; }
   #rec .rc {
     position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
     background: radial-gradient(ellipse at center, rgba(12,15,20,0.55), rgba(12,15,20,0.84));
@@ -53,9 +57,9 @@ const OVERLAY_CSS = `
   #rec .cmd {
     display: inline-block; margin-top: 40px; padding: 18px 30px; border-radius: 999px;
     background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.16);
-    font: 600 min(32px, 4.6vw)/1 'Geist Mono Variable', ui-monospace, monospace; color: #fff;
+    font: 600 min(32px, 4.6vw)/1 'JetBrains Mono Variable', ui-monospace, monospace; color: #fff;
   }
-  #rec .url { margin-top: 20px; font: 500 min(24px, 3.2vw)/1 'Geist Mono Variable', ui-monospace, monospace; color: rgba(244,246,248,0.6); }
+  #rec .url { margin-top: 20px; font: 500 min(24px, 3.2vw)/1 'JetBrains Mono Variable', ui-monospace, monospace; color: rgba(244,246,248,0.6); }
   #rec .cap {
     position: absolute; left: 50%; bottom: 120px; transform: translate(-50%, 16px);
     padding: 22px 34px; border-radius: 26px; max-width: 1200px; text-align: center;
@@ -93,10 +97,10 @@ const OVERLAY_CSS = `
   }
 `;
 
-const card = (id, sub, extra = '') => `
+const card = (id, sub, extra = '', title = 'Agent Floor') => `
   <div class="rc" id="${id}"><div class="inner">
     <div class="mark"><i></i><i></i><i></i><i></i></div>
-    <h1>Agent Floor</h1>
+    <h1>${title}</h1>
     <div class="sub">${sub}</div>${extra}
   </div></div>`;
 
@@ -117,6 +121,257 @@ const betweenOffices = (dx, dy, dz) =>
   `(() => { __store.select(null); const a = __floor.rooms.get('checkout-redesign').center, b = __floor.rooms.get('auth-service').center; const t = a.clone().add(b).multiplyScalar(0.5); t.y = 0.8; const p = t.clone(); p.x += ${dx}; p.y += ${dy}; p.z += ${dz}; __floor.flyTo(t, p, null); })()`;
 const outro = (sub) =>
   card('outro', sub, '<div class="cmd">npm i -g agent-floor</div><div class="url">github.com/develop212/agent-floor</div>');
+
+// ------------------------------------------------------------------ showroom (a real team run)
+// NexPatch plan 025: Leon's sales team answers an inquiry in AgenticOS. The run took 13 minutes;
+// ANCHORS map run seconds to video seconds piecewise, so each hand-over gets screen time.
+
+const DE = [
+  [/^Result handed back$/, 'Ergebnis zurück'], [/^Updating the plan$/, 'Plan aktualisiert'], [/^Planning$/, 'Plant'],
+  [/^Looking through the project$/, 'Sieht ins Projekt'], [/^Reading (.*)$/, 'Liest $1'], [/^Writing (.*)$/, 'Schreibt $1'],
+  [/^Working$/, 'Arbeitet'], [/^Done$/, 'Fertig'],
+];
+const de = (t) => (typeof t === 'string' ? DE.reduce((s, [re, to]) => s.replace(re, to), t) : t);
+const ROLES = { Leon: 'Teamleitung', Rita: 'Recherche', Cem: 'CRM', Arne: 'Angebot', Kim: 'Termine', Pia: 'Prüfung' };
+
+function showroomStory() {
+  const raw = JSON.parse(fs.readFileSync(path.resolve(process.env.EVENTS || 'events.json'), 'utf8'));
+  // The run's input and results (showcases sales/demo/video_results.py): what the cards show.
+  const R = JSON.parse(fs.readFileSync(path.resolve(process.env.RESULTS || 'results.json'), 'utf8'));
+  const REASON = (R.review && R.review.reason) || '';
+  const lead = raw[0][1].agent;
+  const names = new Map(raw.filter(([, e]) => e.type === 'join').map(([, e]) => [e.agent, e.name]));
+  // One desk per colleague (plan 027, D187): every delegated run of Arne is Arne at his desk.
+  const id = (a) => (a ? (names.get(a) || 'agent').toLowerCase() : a);
+  const leadEnd = raw[raw.length - 1][0];
+  const joins = raw.filter(([, e]) => e.type === 'join' && e.agent !== lead).map(([t, e]) => [t, e.name]);
+  const at = (name, n = 1) => joins.filter(([, w]) => w === name)[n - 1][0];
+  const piaFirst = raw.find(([, e]) => e.type === 'join' && e.name === 'Pia')[1].agent;
+  const piaDone = raw.find(([, e]) => e.agent === piaFirst && e.type === 'status')[0];
+  // How the offer came back, as the run's transcript says (showcases sales/demo/video_results.py):
+  // refused (Pia said no), note (Pia noticed something, Leon sent it back) or approved.
+  const KIND = (R.review && R.review.kind) || 'approved';
+  const sentBack = KIND !== 'approved';
+  // Run seconds -> video seconds (D188): each wave and Pia's review get their own beat.
+  const ANCHORS = sentBack
+    ? [[0, 5.0], [at('Rita'), 7.6], [at('Arne'), 13.0], [at('Pia'), 18.0], [piaDone, 21.8],
+       [at('Arne', 2), 23.0], [at('Pia', 2), 25.6], [leadEnd, 31.6]]
+    : [[0, 5.0], [at('Rita'), 7.6], [at('Arne'), 13.0], [at('Pia'), 18.0], [piaDone, 22.4], [leadEnd, 31.6]];
+  const minutes = Math.max(1, Math.round(leadEnd / 60));
+  const map = (t) => {
+    for (let i = 1; i < ANCHORS.length; i++) {
+      const [r0, v0] = ANCHORS[i - 1], [r1, v1] = ANCHORS[i];
+      if (t <= r1) return v0 + ((t - r0) / Math.max(r1 - r0, 1e-6)) * (v1 - v0);
+    }
+    return ANCHORS[ANCHORS.length - 1][1];
+  };
+  const team = 'Vertrieb';
+  const beats = [];
+  // The team, seated before the first frame (warm-up).
+  const crew = ['Leon', 'Rita', 'Cem', 'Arne', 'Kim', 'Pia'];
+  crew.forEach((n, i) =>
+    beats.push([-12 + i * 0.4, ev({ type: 'join', agent: n.toLowerCase(), name: n, role: n === 'Leon' ? 'Lead' : ROLES[n],
+      team, status: 'idle', activity: n === 'Leon' ? 'Wartet auf Anfragen' : 'Bereit' })]));
+  beats.push([-0.5, ev({ type: 'status', agent: 'leon', status: 'idle', activity: 'Wartet auf Anfragen' })]);
+  for (const [t, e] of raw) {
+    const who = id(e.agent);
+    const v = map(t);
+    if (e.agent === lead && e.type === 'join') continue;
+    if (e.type === 'join') {
+      // A hand-over: a plane from Leon with the brief, then the colleague gets to work.
+      const brief = String(e.activity || '').replace(/…$/, '').split(/[.(]/)[0].trim();
+      beats.push([v, ev({ type: 'message', agent: 'leon', to: who, text: brief })]);
+      beats.push([v + 0.5, ev({ type: 'status', agent: who, status: 'working', activity: brief })]);
+      continue;
+    }
+    if (e.type === 'leave') {
+      beats.push([v, ev({ type: 'status', agent: who, status: 'idle', activity: 'Bereit' })]);
+      continue;
+    }
+    const o = { ...e, agent: who, team };
+    if (o.to) o.to = id(o.to);
+    if (o.activity) o.activity = de(o.activity);
+    if (o.text) o.text = de(o.text);
+    // Pia's first review answered „FREIGABE: nein" (the customer's name was misspelt); the timeline
+    // only knows „done", so her desk shows the refusal she actually wrote.
+    if (KIND === 'refused' && e.agent === piaFirst && e.type === 'status') Object.assign(o, { status: 'error', activity: `FREIGABE: nein – ${REASON}` });
+    if (KIND === 'refused' && e.agent === piaFirst && e.type === 'message') o.text = `Zurück an Arne: ${REASON}`;
+    if (KIND === 'note' && e.agent === piaFirst && e.type === 'status') Object.assign(o, { status: 'waiting', activity: 'Freigabe mit Hinweis' });
+    if (KIND === 'note' && e.agent === piaFirst && e.type === 'message') o.text = 'Hinweis: Termine weichen ab';
+    beats.push([v, ev(o)]);
+  }
+  // A slow dolly round the office (D188): the camera's goal moves a little every frame and the
+  // floor's critically damped spring follows it, so the move is continuous and never cuts.
+  const office = (az, dist) =>
+    `(() => { __floor.autoFrame = false; const r = __floor.rooms.get('vertrieb'); if (!r) return; const t = r.center.clone(); t.y = 0.6;` +
+    ` const a = ${az} * Math.PI / 180; const p = t.clone(); p.x += Math.sin(a) * ${dist} * 0.74; p.z += Math.cos(a) * ${dist} * 0.74;` +
+    ` p.y += ${dist} * 0.67; __floor.flyTo(t, p, null); })()`;
+  const dolly = (t0, t1, az0, az1, d0, d1) => {
+    for (let t = t0; t <= t1 + 1e-6; t += 1 / 30) {
+      const k = (t - t0) / (t1 - t0);
+      const e = k * k * (3 - 2 * k);
+      beats.push([t, office(az0 + (az1 - az0) * e, d0 + (d1 - d0) * e)]);
+    }
+  };
+  beats.push([-1.5, office(36, 22)]);
+  dolly(0, 20.4, 38, 30, 22, 19);
+  dolly(25.2, 29.4, 34, 28, 20.5, 19);
+  beats.push(
+    [0, show('title')],
+    [2.2, off('title')],
+    [2.4, on('mail')],
+    [2.6, say('Eine Anfrage kommt rein.', 'Per Mail, ohne Prompt')],
+    [5.0, `document.getElementById('mail').classList.add('away')`],
+    [5.8, say('Leon verteilt die Arbeit.', 'Rita recherchiert · Cem trägt ins CRM ein')],
+    [13.0, say('Angebot und Termine.', 'Arne rechnet · Kim plant')],
+    [18.0, say('Pia prüft Angebot und Termine …')],
+    [20.6, `__floor.focusAgent('pia')`],
+    ...(KIND === 'refused'
+      ? [[21.8, say('… und schickt es zurück.', REASON)], [25.6, say('Arne korrigiert. Pia gibt frei.')]]
+      : KIND === 'note'
+        ? [[21.8, say('… und findet eine Abweichung.', REASON)], [22.9, `__floor.focusAgent('leon')`],
+           [23.1, say('Leon schickt es an Arne zurück.')], [25.6, say('Arne korrigiert. Pia prüft nach: Freigabe.')]]
+        : [[22.4, say('… und gibt frei.', 'Preise, Gruppen und Termine nachgerechnet')], [25.6, say('Leon schreibt die Antwort.', 'mit Angebot und drei Terminen')]]),
+    [29.6, `__floor.focusAgent('leon')`],
+    [31.8, hush],
+    [32.0, on('res')],
+    [32.2, say('Bereit zur Freigabe.', 'Nichts wurde verschickt')],
+    [36.2, `document.querySelector('#res .approve').classList.add('press')`],
+    [37.4, hush],
+    [37.6, on('outro')],
+  );
+  beats.sort((a, b) => a[0] - b[0]);
+  return {
+    warmup: 14,
+    length: 40,
+    url: '/?stats&rec',
+    brand: true,
+    overlay:
+      brandCard('title', 'AgenticOS', 'Eine Anfrage. Sechs Agenten.', 'NexPatch · Agent Floor') +
+      mailCard(R.mail) + resultsCard(R) +
+      '<div class="cap" id="cap"></div>' +
+      brandCard('outro', '0 Anweisungen.<br>1 Ergebnis.', `${minutes} Minuten Teamarbeit in 40 Sekunden`,
+        'AgenticOS by NexPatch', 'Beispielfirma und Beispielpreise, alles erfunden'),
+    beats,
+  };
+}
+
+// NexPatch's cards (plan 027, D189): dark like the website, the NX mark, Space Grotesk headline,
+// JetBrains Mono eyebrow.
+const NX_MARK = fs.readFileSync(path.join(__dirname, '../src/brand/nx-mark.svg'), 'utf8');
+const brandCard = (id, title, sub, eyebrow, note = '') => `
+  <div class="rc nx" id="${id}"><div class="inner">
+    <div class="nx-mark">${NX_MARK}</div>
+    <div class="nx-eyebrow">${eyebrow}</div>
+    <h1>${title}</h1>
+    <div class="sub">${sub}</div>${note ? `<div class="nx-note">${note}</div>` : ''}
+  </div></div>`;
+
+const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// The input: the inquiry as it arrives, a mail.
+const mailCard = (m) => `
+  <div class="scene" id="mail"><div class="mailcard">
+    <div class="nx-kicker">Posteingang · Vertrieb</div>
+    <div class="from"><span class="avatar">${esc(m.from[0])}</span><div><b>${esc(m.from)}</b><span>${esc(m.company)}</span></div><time>${esc(m.time)}</time></div>
+    <div class="subject">${esc(m.subject)}</div>
+    ${m.body.map((l) => `<p>${esc(l)}</p>`).join('')}
+  </div></div>`;
+
+// The results: what the team produced, each card from the run.
+const resultsCard = (r) => `
+  <div class="scene" id="res"><div class="nxgrid">
+    <div class="nxcard offer" style="--d:0ms">
+      <div class="nx-kicker">Angebot ${esc(r.offer.no)} <span class="by">Arne</span></div>
+      <table>${r.offer.rows.map((row) => `<tr><td>${esc(row[0])}</td><td>${esc(row[1])}</td><td>${esc(row[2])}</td></tr>`).join('')}</table>
+      <div class="sum"><span>Netto</span><b>${esc(r.offer.net)}</b></div>
+      <div class="sum gross"><span>Brutto</span><b>${esc(r.offer.gross)}</b></div>
+      <div class="ok">✓ geprüft von Pia</div>
+    </div>
+    <div class="nxcard slots" style="--d:350ms">
+      <div class="nx-kicker">Termine <span class="by">Kim</span></div>
+      ${r.slots.map((t) => `<div class="slot">${esc(t)}</div>`).join('')}
+    </div>
+    <div class="nxcard crm" style="--d:650ms">
+      <div class="nx-kicker">CRM <span class="by">Cem</span></div>
+      <b>${esc(r.crm.id)}</b><div>${esc(r.crm.title)}</div><div class="nxtag">${esc(r.crm.phase)}</div>
+    </div>
+    <div class="nxcard reply" style="--d:950ms">
+      <div class="nx-kicker">Antwort-Entwurf <span class="by">Leon</span></div>
+      <div class="to">An ${esc(r.reply.to)}</div><div class="subject">${esc(r.reply.subject)}</div>
+      ${r.reply.lines.map((l) => `<p>${esc(l)}</p>`).join('')}
+      <div class="approve">Freigeben</div>
+    </div>
+  </div></div>`;
+
+const BRAND_CSS = `
+  #rec { font-family: 'Inter Variable', system-ui, sans-serif; }
+  #rec .rc.nx { background: #131313; backdrop-filter: none; -webkit-backdrop-filter: none; color: #e5e2e1; }
+  #rec .rc.nx .nx-mark { width: 120px; height: 120px; margin: 0 auto 36px; }
+  #rec .rc.nx .nx-mark svg { width: 100%; height: 100%; display: block; }
+  #rec .rc.nx .nx-eyebrow { font: 500 18px/1 'JetBrains Mono Variable', ui-monospace, monospace; text-transform: uppercase;
+    letter-spacing: 0.2em; color: #ad897e; margin-bottom: 26px; }
+  #rec .rc.nx h1 { font-family: 'Space Grotesk Variable', 'Inter Variable', sans-serif; font-weight: 700; letter-spacing: -0.03em;
+    color: #e5e2e1; font-size: 92px; line-height: 1.02; }
+  #rec #outro.rc.nx h1 { font-size: 64px; }
+  #rec .rc.nx .sub { color: #e6beb2; font-size: 30px; font-weight: 400; margin-top: 24px; }
+  #rec .rc.nx .nx-note { margin-top: 44px; font: 400 17px/1.4 'JetBrains Mono Variable', ui-monospace, monospace; color: #ad897e; }
+  #rec .rc.nx .inner::after { content: ''; display: block; width: 96px; height: 2px; margin: 40px auto 0;
+    background: linear-gradient(90deg, #ffb59e, #b1c5ff, #c7bfff); }
+  #rec .cap { background: rgba(19,19,19,0.88) !important; color: #e5e2e1 !important; border: 1px solid rgba(255,255,255,0.1) !important;
+    border-radius: 3px !important; box-shadow: 0 0 30px rgba(255,181,158,0.18) !important;
+    font-family: 'Space Grotesk Variable', 'Inter Variable', sans-serif !important; font-weight: 600 !important; letter-spacing: -0.015em !important;
+    backdrop-filter: blur(16px) saturate(1.2) !important; }
+  #rec .scene { position: absolute; left: 30px; right: 70px; top: 262px; bottom: 196px; display: grid; align-content: center; opacity: 0;
+    transition: opacity 500ms ease; }
+  #rec .scene.on { opacity: 1; }
+  #rec #res { box-shadow: 0 0 0 3000px rgba(19,19,19,0.38); background: rgba(19,19,19,0.38); }
+  #rec .nx-kicker { font: 500 11px/1 'JetBrains Mono Variable', ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.16em;
+    color: #ad897e; margin-bottom: 12px; display: flex; justify-content: space-between; }
+  #rec .nx-kicker .by { color: #ffb59e; }
+  #rec .mailcard { background: #f6f4f3; color: #1c1b1b; border: 1px solid #e5e2e1; border-radius: 3px; padding: 20px 20px 16px;
+    box-shadow: 0 24px 60px -20px rgba(19,19,19,0.55); transform: translateY(24px) scale(0.97);
+    transition: transform 700ms cubic-bezier(0.22,1,0.36,1), opacity 600ms ease; }
+  #rec #mail.on .mailcard { transform: none; }
+  #rec #mail.away .mailcard { transform: translate(-40px, 120px) scale(0.12); opacity: 0; transition: transform 800ms cubic-bezier(0.55,0,0.7,0.2), opacity 700ms ease 150ms; }
+  #rec .mailcard .nx-kicker { color: #6b5d57; }
+  #rec .from { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; margin-bottom: 12px; }
+  #rec .from .avatar { width: 34px; height: 34px; border-radius: 50%; background: #0559d4; color: #fff; display: grid; place-items: center;
+    font: 600 15px/1 'Space Grotesk Variable', sans-serif; }
+  #rec .from b { display: block; font: 600 15px/1.2 'Inter Variable', sans-serif; }
+  #rec .from span { font-size: 12px; color: #6b5d57; }
+  #rec .from time { font: 500 11px 'JetBrains Mono Variable', monospace; color: #6b5d57; }
+  #rec .mailcard .subject { font: 700 17px/1.25 'Space Grotesk Variable', sans-serif; margin-bottom: 8px; }
+  #rec .mailcard p { margin: 0 0 6px; font-size: 13.5px; line-height: 1.45; color: #1c1b1b; }
+  #rec #res .nxgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #rec #res .nxcard { background: rgba(19,19,19,0.92); color: #e5e2e1; border: 1px solid rgba(255,255,255,0.1); border-radius: 3px;
+    padding: 12px 12px 11px; font-size: 12px; line-height: 1.35; opacity: 0; transform: translateY(18px);
+    transition: opacity 500ms ease var(--d), transform 700ms cubic-bezier(0.22,1,0.36,1) var(--d); }
+  #rec #res.on .nxcard { opacity: 1; transform: none; }
+  #rec #res .offer, #rec #res .reply { grid-column: 1 / -1; }
+  #rec #res table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  #rec #res td { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.06); vertical-align: top; }
+  #rec #res td:nth-child(2) { color: #ad897e; padding: 3px 8px; white-space: nowrap; }
+  #rec #res td:last-child { text-align: right; font-family: 'JetBrains Mono Variable', monospace; white-space: nowrap; }
+  #rec #res .sum { display: flex; justify-content: space-between; margin-top: 6px; font-family: 'JetBrains Mono Variable', monospace; }
+  #rec #res .sum.gross { margin-top: 2px; color: #ad897e; }
+  #rec #res .sum b { color: #fff; }
+  #rec #res .ok { margin-top: 8px; color: #22c55e; font: 600 11.5px 'JetBrains Mono Variable', monospace; }
+  #rec #res .slot { padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-family: 'JetBrains Mono Variable', monospace; font-size: 11px; }
+  #rec #res .crm b { font-family: 'JetBrains Mono Variable', monospace; color: #fff; }
+  #rec #res .nxtag { display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 999px; background: rgba(177,197,255,0.15); color: #b1c5ff;
+    font: 500 10.5px 'JetBrains Mono Variable', monospace; text-transform: uppercase; letter-spacing: 0.1em; }
+  #rec #res .reply .to { color: #ad897e; font-size: 11px; }
+  #rec #res .reply .subject { font: 600 13px/1.3 'Space Grotesk Variable', sans-serif; margin: 3px 0 6px; }
+  #rec #res .reply p { margin: 0 0 4px; color: #c9c3c1; }
+  #rec #res .approve { margin-top: 10px; display: inline-block; padding: 9px 18px; background: #ff571a; color: #fff; border-radius: 2px;
+    font: 700 12px/1 'Space Grotesk Variable', sans-serif; text-transform: uppercase; letter-spacing: 0.06em;
+    box-shadow: 0 0 15px rgba(255,87,26,0.4); transition: transform 180ms ease, box-shadow 300ms ease; }
+  #rec #res .approve.press { transform: scale(0.94); box-shadow: 0 0 30px rgba(255,181,158,0.6); }
+  #rec #res .approve.press::after { content: '  ✓'; }
+  #rec .cap small { color: #ffb59e !important; font: 500 15px/1.3 'JetBrains Mono Variable', ui-monospace, monospace !important;
+    letter-spacing: 0.04em !important; margin-top: 8px !important; }
+`;
 
 const STORIES = {
   // 25 seconds, vertical, fast cuts.
@@ -196,7 +451,7 @@ const STORIES = {
 // ------------------------------------------------------------------ recording
 
 app.whenReady().then(async () => {
-  const story = STORIES[STORY];
+  const story = STORY === 'showroom' ? showroomStory() : STORIES[STORY];
   nativeTheme.themeSource = 'light';
   fs.mkdirSync(path.dirname(out), { recursive: true });
 
@@ -279,21 +534,25 @@ app.whenReady().then(async () => {
   const done = ff ? new Promise((r) => ff.on('close', r)) : Promise.resolve(0);
   const write = (buf) => new Promise((r) => (ff.stdin.write(buf) ? r() : ff.stdin.once('drain', r)));
 
-  await win.loadURL(`http://127.0.0.1:${PORT}/?demo&stats&rec`);
+  await win.loadURL(`http://127.0.0.1:${PORT}${story.url || '/?demo&stats&rec'}`);
   const js = (code) => win.webContents.executeJavaScript(code);
   await win.webContents.insertCSS(OVERLAY_CSS);
+  if (story.brand) await win.webContents.insertCSS(BRAND_CSS);
   await js(`(() => { const d = document.createElement('div'); d.id = 'rec'; d.innerHTML = ${JSON.stringify(story.overlay)}; document.body.append(d);
     const m = document.createElement('div'); m.id = 'frame-marker';
     m.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;z-index:2147483647;pointer-events:none;background:rgb(2,2,2)';
     document.body.append(m); })()`);
 
   // Let the demo settle (agents walk in and sit down) before the video starts.
-  if (STORY === 'reel') await js(`__floor.safeArea = { x: 0.8, y: 0.6 }`);
+  if (F.cssH > F.cssW) await js(`__floor.safeArea = { x: 0.8, y: 0.6 }`);
   const dt = 1000 / FPS;
   const beats = [...story.beats];
   const warm = Math.round(story.warmup * FPS);
   for (let i = 0; i < warm; i++) {
     // Beats at t=0 (the title card) go in a few frames early so frame 0 already shows them.
+    // Beats before 0 run at their time in the warm-up (a team walking in before the first frame).
+    const tw = (i - warm) / FPS;
+    while (beats.length && beats[0][0] < 0 && beats[0][0] <= tw) await js(beats.shift()[1]);
     if (i === warm - 3) while (beats.length && beats[0][0] <= 0) await js(beats.shift()[1]);
     await js(`__vt.step(${dt})`);
   }
