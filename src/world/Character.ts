@@ -103,8 +103,15 @@ export class Character {
 
   mode: Mode = 'seated';
   private path: Vector3[] = [];
+  /** Waypoints of the building route still ahead (the rest are the seat path). */
+  private entryLeft = 0;
+  /** The geometry the current walk was planned on, to notice a new layout. */
+  routeKey = '';
   private speed = WALK_SPEED;
   private seat: Seat | null = null;
+  get currentSeat(): Seat | null {
+    return this.seat;
+  }
   private status: Status = 'idle';
   private sitAmount = 1; // 1 seated, 0 standing
   private walkPhase = 0;
@@ -188,7 +195,7 @@ export class Character {
     this.statusRing.position.y = 0.075;
     this.root.add(this.statusRing);
 
-    this.selectRing = new Mesh(selectGeo, new MeshBasicMaterial({ color: '#ff5f2e', toneMapped: false }));
+    this.selectRing = new Mesh(selectGeo, new MeshBasicMaterial({ color: '#ff571a', toneMapped: false }));
     this.selectRing.rotation.x = -Math.PI / 2;
     this.selectRing.position.y = 0.08;
     this.selectRing.scale.setScalar(0.001);
@@ -237,7 +244,7 @@ export class Character {
     k.add(headbandGeo, dark, 0, 0.02, 0);
     for (const side of [-1, 1]) k.add(G.cyl(0.07, 0.07, 0.06, 12), dark, side * 0.26, 0, 0, { rz: Math.PI / 2 });
     k.add(G.capsule(0.012, 0.16), dark, -0.2, -0.12, -0.12, { rx: 0.6, rz: 0.9 });
-    k.add(G.sphere(0.025, 8, 6), clay('#ff5f2e'), -0.13, -0.17, -0.2);
+    k.add(G.sphere(0.025, 8, 6), clay('#ff571a'), -0.13, -0.17, -0.2);
   }
 
   // ---------------------------------------------------------------- commands
@@ -262,6 +269,38 @@ export class Character {
     this.fade.value = 0;
     this.fade.target = 1;
     this.path = [...rest, ...seat.path].map(([x, z]) => new Vector3(x, 0, z));
+    this.entryLeft = rest.length;
+    this.speed = this.paceFor(this.path);
+  }
+
+  /**
+   * The office was laid out again while this character walks (someone joined or left: desks,
+   * door and office width move). Plan the rest of the walk from where it stands, so it never
+   * cuts through the new walls or desks: outside the office it gets back onto the corridor's
+   * centre line and walks to the new door; inside it takes the free lane along the corridor
+   * wall. `entry` and `seat` are in this room's local coordinates, like the character.
+   */
+  replan(entry: [number, number][], seat: Seat, roomDepth: number) {
+    if (this.mode !== 'walking' && this.mode !== 'leaving') return;
+    const p = this.root.position;
+    const here: [number, number] = [p.x, p.z];
+    const doorOut = entry[entry.length - 1];
+    const doorLine = entry[entry.length - 2];
+    const front = seat.path[0][1];
+    const inside = p.z < roomDepth / 2 - 0.05;
+    let route: [number, number][];
+    if (this.mode === 'walking') {
+      this.seat = seat;
+      if (inside) route = [[here[0], front], ...seat.path];
+      else if (this.entryLeft >= 2) route = entry.slice(entry.length - this.entryLeft).concat(seat.path);
+      else route = [[here[0], doorLine[1]], doorLine, doorOut, ...seat.path];
+      this.entryLeft = inside ? 0 : Math.max(this.entryLeft, 2);
+    } else {
+      const exit = [...entry].reverse();
+      if (inside) route = [[here[0], front], [doorOut[0], front], ...exit];
+      else route = [[here[0], doorLine[1]], ...exit.slice(2)];
+    }
+    this.path = route.map(([x, z]) => new Vector3(x, 0, z));
     this.speed = this.paceFor(this.path);
   }
 
@@ -277,13 +316,17 @@ export class Character {
   }
 
   /** Stand up and walk out along `exit` (office door, corridor, front door). */
-  leave(exit: [number, number][], onGone: () => void) {
-    if (this.mode === 'leaving' || this.mode === 'gone') return;
+  leave(exit: [number, number][], onGone: () => void): boolean {
+    if (this.mode === 'leaving' || this.mode === 'gone') return false;
+    // Still on the way in: the seat path behind it is not where it stands (World re-plans).
+    const wasWalking = this.mode === 'walking';
     this.mode = 'leaving';
     this.onGone = onGone;
     const back = this.seat ? [...this.seat.path].reverse().slice(1) : [];
     this.path = [...back, ...exit].map(([x, z]) => new Vector3(x, 0, z));
+    this.entryLeft = 0;
     this.speed = this.paceFor(this.path);
+    return wasWalking;
   }
 
   /** Turn to face a world-space point for a moment (talking / listening). */
@@ -343,6 +386,7 @@ export class Character {
           pos.x = target.x;
           pos.z = target.z;
           this.path.shift();
+          if (this.entryLeft > 0) this.entryLeft--;
         } else {
           pos.x += (dx / dist) * step;
           pos.z += (dz / dist) * step;
