@@ -39,7 +39,7 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 
 const OVERLAY_CSS = `
   .stats, .demo-note, .hint, .mode { display: none !important; }
-  #rec { position: fixed; inset: 0; z-index: 50; pointer-events: none; font-family: 'Geist Variable', system-ui, sans-serif; }
+  #rec { position: fixed; inset: 0; z-index: 50; pointer-events: none; font-family: 'Inter Variable', system-ui, sans-serif; }
   #rec .rc {
     position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
     background: radial-gradient(ellipse at center, rgba(12,15,20,0.55), rgba(12,15,20,0.84));
@@ -57,9 +57,9 @@ const OVERLAY_CSS = `
   #rec .cmd {
     display: inline-block; margin-top: 40px; padding: 18px 30px; border-radius: 999px;
     background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.16);
-    font: 600 min(32px, 4.6vw)/1 'Geist Mono Variable', ui-monospace, monospace; color: #fff;
+    font: 600 min(32px, 4.6vw)/1 'JetBrains Mono Variable', ui-monospace, monospace; color: #fff;
   }
-  #rec .url { margin-top: 20px; font: 500 min(24px, 3.2vw)/1 'Geist Mono Variable', ui-monospace, monospace; color: rgba(244,246,248,0.6); }
+  #rec .url { margin-top: 20px; font: 500 min(24px, 3.2vw)/1 'JetBrains Mono Variable', ui-monospace, monospace; color: rgba(244,246,248,0.6); }
   #rec .cap {
     position: absolute; left: 50%; bottom: 120px; transform: translate(-50%, 16px);
     padding: 22px 34px; border-radius: 26px; max-width: 1200px; text-align: center;
@@ -136,27 +136,19 @@ const ROLES = { Leon: 'Teamleitung', Rita: 'Recherche', Cem: 'CRM', Arne: 'Angeb
 
 function showroomStory() {
   const raw = JSON.parse(fs.readFileSync(path.resolve(process.env.EVENTS || 'events.json'), 'utf8'));
-  // Short ids and names: the run ids mean nothing on screen.
-  const ids = new Map();
-  const names = new Map();
-  for (const [, e] of raw) if (e.type === 'join') names.set(e.agent, e.name);
-  const id = (a) => {
-    if (!a) return a;
-    if (!ids.has(a)) {
-      const n = (names.get(a) || 'agent').toLowerCase();
-      const k = [...ids.values()].filter((v) => v.startsWith(n)).length;
-      ids.set(a, k ? `${n}-${k + 1}` : n);
-    }
-    return ids.get(a);
-  };
   const lead = raw[0][1].agent;
+  const names = new Map(raw.filter(([, e]) => e.type === 'join').map(([, e]) => [e.agent, e.name]));
+  // One desk per colleague (plan 027, D187): every delegated run of Arne is Arne at his desk.
+  const id = (a) => (a ? (names.get(a) || 'agent').toLowerCase() : a);
   const leadEnd = raw[raw.length - 1][0];
   const joins = raw.filter(([, e]) => e.type === 'join' && e.agent !== lead).map(([t, e]) => [t, e.name]);
   const at = (name, n = 1) => joins.filter(([, w]) => w === name)[n - 1][0];
-  // Run seconds -> video seconds: reading the mail, the two waves, Pia's refusal, the fix, the end.
+  const piaFirst = raw.find(([, e]) => e.type === 'join' && e.name === 'Pia')[1].agent;
+  const piaRefusal = raw.find(([, e]) => e.agent === piaFirst && e.type === 'status')[0];
+  // Run seconds -> video seconds (35 s, D188): each wave and Pia's refusal get their own beat.
   const ANCHORS = [
-    [0, 2.0], [at('Rita'), 4.6], [at('Arne'), 7.8], [at('Pia'), 10.2],
-    [at('Arne', 2) - 14, 14.0], [at('Pia', 2), 16.6], [at('Cem', 2), 18.6], [leadEnd, 21.4],
+    [0, 2.6], [at('Rita'), 5.6], [at('Arne'), 11.0], [at('Pia'), 16.0], [piaRefusal, 19.8],
+    [at('Arne', 2), 21.0], [at('Pia', 2), 23.6], [at('Cem', 2), 26.0], [leadEnd, 30.6],
   ];
   const map = (t) => {
     for (let i = 1; i < ANCHORS.length; i++) {
@@ -165,53 +157,117 @@ function showroomStory() {
     }
     return ANCHORS[ANCHORS.length - 1][1];
   };
-  const pia1 = raw.find(([, e]) => e.type === 'join' && e.name === 'Pia')[1].agent;
+  const team = 'Vertrieb';
   const beats = [];
+  // The team, seated before the first frame (warm-up).
+  const crew = ['Leon', 'Rita', 'Cem', 'Arne', 'Kim', 'Pia'];
+  crew.forEach((n, i) =>
+    beats.push([-12 + i * 0.4, ev({ type: 'join', agent: n.toLowerCase(), name: n, role: n === 'Leon' ? 'Lead' : ROLES[n],
+      team, status: 'idle', activity: n === 'Leon' ? 'Wartet auf Anfragen' : 'Bereit' })]));
+  beats.push([-0.5, ev({ type: 'status', agent: 'leon', status: 'idle', activity: 'Wartet auf Anfragen' })]);
   for (const [t, e] of raw) {
-    const o = { ...e, agent: id(e.agent), team: 'Vertrieb' };
+    const who = id(e.agent);
+    const v = map(t);
+    if (e.agent === lead && e.type === 'join') continue;
+    if (e.type === 'join') {
+      // A hand-over: a plane from Leon with the brief, then the colleague gets to work.
+      const brief = String(e.activity || '').replace(/…$/, '').split(/[.(]/)[0].trim();
+      beats.push([v, ev({ type: 'message', agent: 'leon', to: who, text: brief })]);
+      beats.push([v + 0.5, ev({ type: 'status', agent: who, status: 'working', activity: brief })]);
+      continue;
+    }
+    if (e.type === 'leave') {
+      beats.push([v, ev({ type: 'status', agent: who, status: 'idle', activity: 'Bereit' })]);
+      continue;
+    }
+    const o = { ...e, agent: who, team };
     if (o.to) o.to = id(o.to);
-    if (o.parent) o.parent = id(o.parent);
-    if (o.name) o.role = ROLES[o.name] || o.role;
     if (o.activity) o.activity = de(o.activity);
     if (o.text) o.text = de(o.text);
-    // Pia's first review answered „FREIGABE: nein" (the customer's name was misspelt); the
-    // timeline only knows „done", so her desk shows the refusal she actually wrote.
-    if (e.agent === pia1 && e.type === 'status') Object.assign(o, { status: 'error', activity: 'FREIGABE: nein – Firmenname falsch' });
-    if (e.agent === pia1 && e.type === 'message') o.text = 'Zurück an Arne: Firmenname falsch';
-    beats.push([map(t), ev(o)]);
+    // Pia's first review answered „FREIGABE: nein" (the customer's name was misspelt); the timeline
+    // only knows „done", so her desk shows the refusal she actually wrote.
+    if (e.agent === piaFirst && e.type === 'status') Object.assign(o, { status: 'error', activity: 'FREIGABE: nein – Firmenname falsch' });
+    if (e.agent === piaFirst && e.type === 'message') o.text = 'Zurück an Arne: Firmenname falsch';
+    beats.push([v, ev(o)]);
   }
-  const leadId = id(lead);
-  const team = `__floor.focusTeam('vertrieb')`;
+  // A slow dolly round the office (D188): the camera's goal moves a little every frame and the
+  // floor's critically damped spring follows it, so the move is continuous and never cuts.
+  const office = (az, dist) =>
+    `(() => { __floor.autoFrame = false; const r = __floor.rooms.get('vertrieb'); if (!r) return; const t = r.center.clone(); t.y = 0.6;` +
+    ` const a = ${az} * Math.PI / 180; const p = t.clone(); p.x += Math.sin(a) * ${dist} * 0.74; p.z += Math.cos(a) * ${dist} * 0.74;` +
+    ` p.y += ${dist} * 0.67; __floor.flyTo(t, p, null); })()`;
+  const dolly = (t0, t1, az0, az1, d0, d1) => {
+    for (let t = t0; t <= t1 + 1e-6; t += 1 / 30) {
+      const k = (t - t0) / (t1 - t0);
+      const e = k * k * (3 - 2 * k);
+      beats.push([t, office(az0 + (az1 - az0) * e, d0 + (d1 - d0) * e)]);
+    }
+  };
+  beats.push([-1.5, office(36, 22)]);
+  dolly(0, 18.4, 38, 30, 22, 19);
+  dolly(23.2, 27.4, 34, 28, 20.5, 19);
   beats.push(
     [0, show('title')],
-    [1.5, off('title')],
-    [1.7, say('Eine Anfrage kommt rein.', '„KI-Training für 50 Führungskräfte“')],
-    [2.4, `__floor.focusAgent('${leadId}')`],
-    [3.8, say('Leon verteilt die Arbeit.', 'Kein Prompt. Keine Anweisung.')],
-    [4.7, team],
-    [4.8, say('Recherche und CRM, gleichzeitig.', 'Rita · Cem')],
-    [7.9, say('Angebot und Termine.', 'Arne · Kim')],
-    [10.3, say('Pia prüft das Angebot …')],
-    [13.9, say('… und schickt es zurück.', 'Firmenname falsch geschrieben')],
-    [15.3, say('Arne korrigiert. Pia gibt frei.')],
-    [18.7, `__floor.focusAgent('${leadId}')`],
-    [18.8, say('Bereit zur Freigabe.', 'Angebot · Termine · CRM · Antwort-Entwurf')],
-    [21.8, hush],
-    [21.9, on('outro')],
+    [2.2, off('title')],
+    [2.6, say('Eine Anfrage kommt rein.', '„KI-Training für 50 Führungskräfte“')],
+    [5.6, say('Leon verteilt die Arbeit.', 'Rita recherchiert · Cem trägt ins CRM ein')],
+    [11.0, say('Angebot und Termine.', 'Arne rechnet · Kim plant')],
+    [16.0, say('Pia prüft das Angebot …')],
+    [18.6, `__floor.focusAgent('pia')`],
+    [19.8, say('… und schickt es zurück.', 'Firmenname falsch geschrieben')],
+    [23.6, say('Arne korrigiert. Pia gibt frei.')],
+    [27.6, `__floor.focusAgent('leon')`],
+    [28.0, say('Bereit zur Freigabe.', 'Angebot · Termine · CRM · Antwort-Entwurf')],
+    [31.4, hush],
+    [31.5, on('outro')],
   );
   beats.sort((a, b) => a[0] - b[0]);
   return {
-    warmup: 1,
-    length: 25,
+    warmup: 14,
+    length: 35,
     url: '/?stats&rec',
+    brand: true,
     overlay:
-      card('title', 'Eine Anfrage. Sechs Agenten.', '', 'AgenticOS') +
+      brandCard('title', 'AgenticOS', 'Eine Anfrage. Sechs Agenten.', 'NexPatch · Agent Floor') +
       '<div class="cap" id="cap"></div>' +
-      card('outro', 'AgenticOS · 13 Minuten Teamarbeit in 25 Sekunden',
-        '<div class="url">Beispielfirma und Beispielpreise, alles erfunden</div>', '0 Anweisungen.<br>1 Ergebnis.'),
+      brandCard('outro', '0 Anweisungen.<br>1 Ergebnis.', '13 Minuten Teamarbeit in 35 Sekunden',
+        'AgenticOS by NexPatch', 'Beispielfirma und Beispielpreise, alles erfunden'),
     beats,
   };
 }
+
+// NexPatch's cards (plan 027, D189): dark like the website, the NX mark, Space Grotesk headline,
+// JetBrains Mono eyebrow.
+const NX_MARK = fs.readFileSync(path.join(__dirname, '../src/brand/nx-mark.svg'), 'utf8');
+const brandCard = (id, title, sub, eyebrow, note = '') => `
+  <div class="rc nx" id="${id}"><div class="inner">
+    <div class="nx-mark">${NX_MARK}</div>
+    <div class="nx-eyebrow">${eyebrow}</div>
+    <h1>${title}</h1>
+    <div class="sub">${sub}</div>${note ? `<div class="nx-note">${note}</div>` : ''}
+  </div></div>`;
+
+const BRAND_CSS = `
+  #rec { font-family: 'Inter Variable', system-ui, sans-serif; }
+  #rec .rc.nx { background: #131313; backdrop-filter: none; -webkit-backdrop-filter: none; color: #e5e2e1; }
+  #rec .rc.nx .nx-mark { width: 120px; height: 120px; margin: 0 auto 36px; }
+  #rec .rc.nx .nx-mark svg { width: 100%; height: 100%; display: block; }
+  #rec .rc.nx .nx-eyebrow { font: 500 18px/1 'JetBrains Mono Variable', ui-monospace, monospace; text-transform: uppercase;
+    letter-spacing: 0.2em; color: #ad897e; margin-bottom: 26px; }
+  #rec .rc.nx h1 { font-family: 'Space Grotesk Variable', 'Inter Variable', sans-serif; font-weight: 700; letter-spacing: -0.03em;
+    color: #e5e2e1; font-size: 92px; line-height: 1.02; }
+  #rec #outro.rc.nx h1 { font-size: 64px; }
+  #rec .rc.nx .sub { color: #e6beb2; font-size: 30px; font-weight: 400; margin-top: 24px; }
+  #rec .rc.nx .nx-note { margin-top: 44px; font: 400 17px/1.4 'JetBrains Mono Variable', ui-monospace, monospace; color: #ad897e; }
+  #rec .rc.nx .inner::after { content: ''; display: block; width: 96px; height: 2px; margin: 40px auto 0;
+    background: linear-gradient(90deg, #ffb59e, #b1c5ff, #c7bfff); }
+  #rec .cap { background: rgba(19,19,19,0.88) !important; color: #e5e2e1 !important; border: 1px solid rgba(255,255,255,0.1) !important;
+    border-radius: 3px !important; box-shadow: 0 0 30px rgba(255,181,158,0.18) !important;
+    font-family: 'Space Grotesk Variable', 'Inter Variable', sans-serif !important; font-weight: 600 !important; letter-spacing: -0.015em !important;
+    backdrop-filter: blur(16px) saturate(1.2) !important; }
+  #rec .cap small { color: #ffb59e !important; font: 500 15px/1.3 'JetBrains Mono Variable', ui-monospace, monospace !important;
+    letter-spacing: 0.04em !important; margin-top: 8px !important; }
+`;
 
 const STORIES = {
   // 25 seconds, vertical, fast cuts.
@@ -377,6 +433,7 @@ app.whenReady().then(async () => {
   await win.loadURL(`http://127.0.0.1:${PORT}${story.url || '/?demo&stats&rec'}`);
   const js = (code) => win.webContents.executeJavaScript(code);
   await win.webContents.insertCSS(OVERLAY_CSS);
+  if (story.brand) await win.webContents.insertCSS(BRAND_CSS);
   await js(`(() => { const d = document.createElement('div'); d.id = 'rec'; d.innerHTML = ${JSON.stringify(story.overlay)}; document.body.append(d);
     const m = document.createElement('div'); m.id = 'frame-marker';
     m.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;z-index:2147483647;pointer-events:none;background:rgb(2,2,2)';
@@ -389,6 +446,9 @@ app.whenReady().then(async () => {
   const warm = Math.round(story.warmup * FPS);
   for (let i = 0; i < warm; i++) {
     // Beats at t=0 (the title card) go in a few frames early so frame 0 already shows them.
+    // Beats before 0 run at their time in the warm-up (a team walking in before the first frame).
+    const tw = (i - warm) / FPS;
+    while (beats.length && beats[0][0] < 0 && beats[0][0] <= tw) await js(beats.shift()[1]);
     if (i === warm - 3) while (beats.length && beats[0][0] <= 0) await js(beats.shift()[1]);
     await js(`__vt.step(${dt})`);
   }
