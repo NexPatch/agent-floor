@@ -1,5 +1,6 @@
+import { BRAND, markPaths } from '../brand';
 import { CanvasTexture, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
-import { UI_FONT } from './text';
+import { DISPLAY_FONT } from './text';
 import { REC } from './quality';
 
 // Procedural textures, drawn once and shared. No image files ship with the app.
@@ -139,7 +140,7 @@ export const paving = () =>
   );
 
 const POSTER_SETS = [
-  ['#ff5f2e', '#1e2430', '#f2cc8f'],
+  ['#ff571a', '#1e2430', '#f2cc8f'],
   ['#3d5a80', '#98c1d9', '#e0fbfc'],
   ['#2a9d8f', '#e9c46a', '#264653'],
   ['#e07a5f', '#81b29a', '#f4f1de'],
@@ -204,7 +205,7 @@ export const clockMaterial = () =>
       ctx.moveTo(64, 64);
       ctx.lineTo(90, 72);
       ctx.stroke();
-      ctx.strokeStyle = '#ff5f2e';
+      ctx.strokeStyle = '#ff571a';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(64, 64);
@@ -214,28 +215,25 @@ export const clockMaterial = () =>
     return new MeshStandardMaterial({ map: t, roughness: 0.4 });
   });
 
-/** The big lobby wall sign. */
+/** The big lobby wall sign: NexPatch's NX mark and name (plan 027, D189). */
 export const logoMaterial = () =>
   matOnce('logo', () => {
     const t = canvas(1024, 256, (ctx) => {
       ctx.clearRect(0, 0, 1024, 256);
-      const s = 36;
-      const ox = 40;
-      const oy = 128 - s - 3;
-      ctx.fillStyle = '#ff5f2e';
-      ctx.beginPath();
-      ctx.roundRect(ox, oy, s, s, 9);
-      ctx.fill();
-      ctx.fillStyle = '#8a94a6';
-      for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) {
-        ctx.beginPath();
-        ctx.roundRect(ox + dx * (s + 6), oy + dy * (s + 6), s, s, 9);
-        ctx.fill();
+      // The mark is drawn from its SVG paths (viewBox 40x40), so nothing loads asynchronously.
+      const size = 150;
+      ctx.save();
+      ctx.translate(36, 128 - size / 2);
+      ctx.scale(size / 40, size / 40);
+      for (const { d, fill } of markPaths()) {
+        ctx.fillStyle = fill;
+        ctx.fill(new Path2D(d));
       }
-      ctx.fillStyle = '#1e2430';
-      ctx.font = `700 112px ${UI_FONT}`;
+      ctx.restore();
+      ctx.fillStyle = '#131313';
+      ctx.font = `700 118px ${DISPLAY_FONT}`;
       ctx.textBaseline = 'middle';
-      ctx.fillText('Agent Floor', 150, 132);
+      ctx.fillText(BRAND.name, 210, 136);
     });
     return new MeshStandardMaterial({ map: t, transparent: true, roughness: 0.5 });
   });

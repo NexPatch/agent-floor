@@ -1,5 +1,6 @@
-import '@fontsource-variable/geist';
-import '@fontsource-variable/geist-mono';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/space-grotesk';
+import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
 import { connect, isDemoRunning, startDemo, switchWorld } from './core/connection';
 import { store } from './core/store';
@@ -43,7 +44,7 @@ let theme: ThemeName = savedTheme() || (systemDark.matches ? 'dark' : 'light');
 async function boot() {
   // Canvas textures draw text, so the fonts must be ready first.
   await Promise.race([
-    Promise.all([document.fonts.load('600 24px "Geist Variable"'), document.fonts.load('500 20px "Geist Mono Variable"')]),
+    Promise.all([document.fonts.load('600 24px "Inter Variable"'), document.fonts.load('600 24px "Space Grotesk Variable"'), document.fonts.load('500 20px "JetBrains Mono Variable"')]),
     new Promise((r) => setTimeout(r, 1500)),
   ]);
 

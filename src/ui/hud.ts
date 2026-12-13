@@ -1,3 +1,4 @@
+import { BRAND } from '../brand';
 import type { Agent, WorldState, WorldSummary } from '../../shared/protocol';
 import type { ConnectionMode } from '../core/store';
 import type { Anchor } from '../world/World';
@@ -119,7 +120,7 @@ export class Hud {
     // Top bar
     const top = el('header', 'topbar');
     const brand = el('div', 'brand glass');
-    brand.innerHTML = `<span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="brand-name">Agent Floor</span>`;
+    brand.innerHTML = `<span class="mark" aria-hidden="true">${BRAND.markSvg}</span><span class="brand-name">${BRAND.name}</span><span class="brand-product">${BRAND.product}</span>`;
     brand.append(this.worldLabel, this.modePill);
     this.worldsMenu.setAttribute('aria-label', 'Organizations');
     const tools = el('div', 'tools glass');
@@ -446,7 +447,7 @@ export class Hud {
           <h2 id="sheet-title">Connect your agents</h2>
           <button type="button" class="icon-btn close" aria-label="Close">${icon('x')}</button>
         </div>
-        <p class="sheet-lede">Agent Floor runs on your machine. Your agents report what they are doing through hooks, and nothing leaves localhost.</p>
+        <p class="sheet-lede">NexPatch's Agent Floor, based on <a href="https://github.com/develop212/agent-floor" target="_blank" rel="noopener">Agent Floor</a> (MIT). It runs on your machine. Your agents report what they are doing through hooks, and nothing leaves localhost.</p>
         <div class="tabs" role="tablist">
           ${Object.entries(SETUP)
             .map(([k, v], i) => `<button type="button" role="tab" class="tab${i === 0 ? ' active' : ''}" data-tab="${k}" aria-selected="${i === 0}">${v.title}</button>`)
