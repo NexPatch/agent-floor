@@ -1,8 +1,9 @@
-import { BRAND } from '../brand';
+import { BRAND, markHtml } from '../brand';
+import { t } from '../i18n';
 import type { Agent, WorldState, WorldSummary } from '../../shared/protocol';
 import type { ConnectionMode } from '../core/store';
 import type { Anchor } from '../world/World';
-import { looksFor, shirtFor, sourceLabel, STATUS_COLORS, STATUS_LABEL, teamAccent } from '../world/palette';
+import { looksFor, shirtFor, sourceLabel, STATUS_COLORS, statusLabel, teamAccent } from '../world/palette';
 import { icon } from './icons';
 import { REPO_URL } from '../config';
 import { avatarUrl } from '../core/server';
@@ -53,44 +54,6 @@ export interface HudActions {
   switchWorld(id: string): void;
 }
 
-const SETUP: Record<string, { title: string; steps: { label: string; code: string }[]; note: string }> = {
-  claude: {
-    title: 'Claude Code',
-    steps: [
-      { label: 'Install', code: 'npm i -g agent-floor' },
-      { label: 'Add the hooks to ~/.claude/settings.json', code: 'agent-floor setup claude --write' },
-    ],
-    note: 'Agent Floor opens by itself when a session starts. Every session gets an office named after its project folder; subagents walk in, get briefed, and report back.',
-  },
-  codex: {
-    title: 'Codex',
-    steps: [
-      { label: 'Install', code: 'npm i -g agent-floor' },
-      { label: 'Print the notify line for ~/.codex/config.toml', code: 'agent-floor setup codex' },
-    ],
-    note: 'Codex reports at the end of each turn, so its desk updates once per reply.',
-  },
-  cursor: {
-    title: 'Cursor',
-    steps: [
-      { label: 'Install', code: 'npm i -g agent-floor' },
-      { label: 'Add the hooks to ~/.cursor/hooks.json', code: 'agent-floor setup cursor --write' },
-    ],
-    note: 'Agent Floor only listens. It never answers a permission prompt for you.',
-  },
-  http: {
-    title: 'Anything else',
-    steps: [
-      { label: 'Start the floor', code: 'npx agent-floor' },
-      {
-        label: 'Post an event from any language',
-        code: `curl -X POST localhost:4317/events \\\n  -H 'content-type: application/json' \\\n  -d '{"type":"tool","agent":"bot-1","team":"Payments","tool":"Bash","activity":"Running tests"}'`,
-      },
-    ],
-    note: 'Events: join, status, tool, message, task, leave. See docs/protocol.md.',
-  },
-};
-
 export class Hud {
   private root = el('div', 'hud');
   private tagsLayer = el('div', 'tags');
@@ -99,6 +62,7 @@ export class Hud {
   private bubbles = new Map<string, Bubble>();
   private modePill = el('div', 'mode');
   private demoNote = el('div', 'demo-note glass');
+  private replayNote = el('div', 'replay-note glass');
   private teamsDock = el('nav', 'teams glass');
   private worldsMenu = el('nav', 'worlds glass');
   private worldLabel = el('span', 'world-name');
@@ -120,9 +84,9 @@ export class Hud {
     // Top bar
     const top = el('header', 'topbar');
     const brand = el('div', 'brand glass');
-    brand.innerHTML = `<span class="mark" aria-hidden="true">${BRAND.markSvg}</span><span class="brand-name">${BRAND.name}</span><span class="brand-product">${BRAND.product}</span>`;
+    brand.innerHTML = `<span class="mark" aria-hidden="true">${markHtml()}</span><span class="brand-name">${esc(BRAND.name)}</span><span class="brand-product">${esc(BRAND.product)}</span>`;
     brand.append(this.worldLabel, this.modePill);
-    this.worldsMenu.setAttribute('aria-label', 'Organizations');
+    this.worldsMenu.setAttribute('aria-label', t('orgs.label'));
     const tools = el('div', 'tools glass');
     const btn = (name: Parameters<typeof icon>[0], label: string, fn: () => void) => {
       const b = el('button', 'icon-btn', icon(name)) as HTMLButtonElement;
@@ -133,32 +97,28 @@ export class Hud {
       tools.append(b);
       return b;
     };
-    btn('cornersOut', 'Show everyone (F)', () => actions.frameAll());
-    this.themeBtn = btn('moon', 'Switch theme (T)', () => actions.toggleTheme());
-    btn('plug', 'Connect your agents', () => this.openSheet());
-    const gh = el('a', 'icon-btn', icon('github')) as HTMLAnchorElement;
-    gh.href = REPO_URL;
-    gh.target = '_blank';
-    gh.rel = 'noreferrer';
-    gh.setAttribute('aria-label', 'Source on GitHub');
-    gh.title = 'Source on GitHub';
-    tools.append(gh);
+    btn('cornersOut', t('tools.frame'), () => actions.frameAll());
+    this.themeBtn = btn('moon', t('tools.theme'), () => actions.toggleTheme());
+    // Our own words instead of upstream's setup sheet and GitHub link (plan 028, D194).
+    btn('info', t('tools.about'), () => this.openSheet());
     top.append(brand, this.worldsMenu, tools);
 
-    this.demoNote.innerHTML = `<span>You are looking at a demo floor.</span>`;
-    const connect = el('button', 'link-btn', 'Connect your agents') as HTMLButtonElement;
-    connect.type = 'button';
-    connect.addEventListener('click', () => this.openSheet());
-    this.demoNote.append(connect);
+    // Under the top bar: the demo's note, or the replay's (a recorded run, sped up).
+    this.demoNote.innerHTML = `<span class="note-text">${esc(t('demo.note'))}</span>`;
+    const about = el('button', 'link-btn', esc(t('demo.about'))) as HTMLButtonElement;
+    about.type = 'button';
+    about.addEventListener('click', () => this.openSheet());
+    this.demoNote.append(about);
+    this.replayNote.innerHTML = `<span class="eyebrow">${esc(t('mode.replay'))}</span><span>${esc(t('replay.note'))}</span>`;
 
-    const hint = el('div', 'hint', '<span>Drag to pan</span><span>Right-drag to orbit</span><span>Scroll to zoom</span><span>Click anyone</span>');
+    const hint = el('div', 'hint', ['hint.pan', 'hint.orbit', 'hint.zoom', 'hint.click'].map((k) => `<span>${esc(t(k as Parameters<typeof t>[0]))}</span>`).join(''));
 
-    this.empty.innerHTML = `<h2>The floor is empty</h2><p>Start an agent with the hooks installed and it will walk in and take a desk.</p>`;
+    this.empty.innerHTML = `<p class="eyebrow">${esc(BRAND.name)}</p><h2>${esc(t('empty.title'))}</h2><p>${esc(t('empty.text'))}</p>`;
     const emptyActions = el('div', 'row');
-    const e1 = el('button', 'btn primary', `${icon('plug')}<span>Connect</span>`) as HTMLButtonElement;
+    const e1 = el('button', 'btn primary', `${icon('info')}<span>${esc(t('tools.about'))}</span>`) as HTMLButtonElement;
     e1.type = 'button';
     e1.addEventListener('click', () => this.openSheet());
-    const e2 = el('button', 'btn', `${icon('play')}<span>Watch demo</span>`) as HTMLButtonElement;
+    const e2 = el('button', 'btn', `${icon('play')}<span>${esc(t('empty.demo'))}</span>`) as HTMLButtonElement;
     e2.type = 'button';
     e2.addEventListener('click', () => actions.startDemo());
     emptyActions.append(e1, e2);
@@ -166,7 +126,7 @@ export class Hud {
 
     this.card.setAttribute('aria-live', 'polite');
     this.buildSheet();
-    this.root.append(top, this.demoNote, this.teamsDock, this.card, this.empty, hint, this.sheet);
+    this.root.append(top, this.demoNote, this.replayNote, this.teamsDock, this.card, this.empty, hint, this.sheet);
     container.append(this.root);
 
     this.bindKeys();
@@ -180,7 +140,7 @@ export class Hud {
 
   setMode(mode: ConnectionMode) {
     this.mode = mode;
-    const label = { live: 'Live', demo: 'Demo', connecting: 'Connecting', offline: 'Offline' }[mode];
+    const label = t(`mode.${mode}` as Parameters<typeof t>[0]);
     this.modePill.className = `mode ${mode}`;
     this.modePill.innerHTML = `<span class="pulse" aria-hidden="true"></span>${label}`;
     this.root.classList.toggle('is-demo', mode === 'demo');
@@ -203,6 +163,8 @@ export class Hud {
     if (key === this.worldsKey) return;
     this.worldsKey = key;
     const named = current && current.id !== 'default' ? current.name : '';
+    // A replay world (bridge: "<org>-replay", plan 024) says so under the top bar.
+    this.root.classList.toggle('is-replay', Boolean(current && /-replay$/.test(current.id)));
     this.worldLabel.textContent = named;
     this.worldLabel.classList.toggle('show', Boolean(named));
     this.worldsMenu.innerHTML = '';
@@ -213,7 +175,7 @@ export class Hud {
       const b = el('button', `world-chip${active ? ' active' : ''}`) as HTMLButtonElement;
       b.type = 'button';
       b.setAttribute('aria-pressed', String(active));
-      b.innerHTML = `<span class="world-label">${esc(w.name)}</span><span class="count">${w.agents}</span>${w.attention ? '<span class="flag" title="Someone needs attention"></span>' : ''}`;
+      b.innerHTML = `<span class="world-label">${esc(w.name)}</span><span class="count">${w.agents}</span>${w.attention ? `<span class="flag" title="${esc(t('attention'))}"></span>` : ''}`;
       b.addEventListener('click', () => this.actions.switchWorld(w.id));
       this.worldsMenu.append(b);
     }
@@ -244,10 +206,11 @@ export class Hud {
     this.teamsKey = key;
     this.teamsDock.innerHTML = '';
     this.teamsDock.classList.toggle('show', teams.length > 0);
+    const tr = t;
     for (const t of teams) {
       const b = el('button', 'team-chip') as HTMLButtonElement;
       b.type = 'button';
-      b.innerHTML = `<span class="swatch" style="background:${teamAccent(t.hue).getStyle()}"></span><span class="team-name">${esc(t.name)}</span><span class="count">${counts.get(t.id) || 0}</span>${attention.get(t.id) ? '<span class="flag" title="Someone needs attention"></span>' : ''}`;
+      b.innerHTML = `<span class="swatch" style="background:${teamAccent(t.hue).getStyle()}"></span><span class="team-name">${esc(t.name)}</span><span class="count">${counts.get(t.id) || 0}</span>${attention.get(t.id) ? `<span class="flag" title="${esc(tr('attention'))}"></span>` : ''}`;
       b.addEventListener('click', () => this.actions.focusTeam(t.id));
       this.teamsDock.append(b);
     }
@@ -279,21 +242,21 @@ export class Hud {
         <span class="avatar${a.avatar ? ' has-img' : ''}" style="--shirt:${shirtFor(a.role)};--skin:${look.skin};--hair:${look.hair}" aria-hidden="true">${picture}</span>
         <div class="who">
           <h2>${esc(a.name)}</h2>
-          <p>${esc(a.role)} in ${esc(team?.name || a.team)}</p>
+          <p>${esc(t('card.in', { role: a.role, team: team?.name || a.team }))}</p>
         </div>
-        <button type="button" class="icon-btn close" aria-label="Close">${icon('x')}</button>
+        <button type="button" class="icon-btn close" aria-label="${esc(t('card.close'))}">${icon('x')}</button>
       </div>
       <div class="status-row">
-        <span class="status-chip" style="--c:${color}"><span class="dot"></span>${STATUS_LABEL[a.status]}</span>
+        <span class="status-chip" style="--c:${color}"><span class="dot"></span>${esc(statusLabel(a.status))}</span>
         <span class="source">${esc(sourceLabel(a.source))}</span>
       </div>
       <div class="now">
-        <p class="now-text">${esc(a.activity || 'Nothing yet')}</p>
+        <p class="now-text">${esc(a.activity || t('card.nothing'))}</p>
         ${a.tool ? `<p class="now-tool">${esc(a.tool)}</p>` : ''}
       </div>
       ${
         parent || crew.length
-          ? `<div class="links">${parent ? `<button type="button" class="person" data-id="${esc(parent.id)}">Reports to ${esc(parent.name)}</button>` : ''}${crew
+          ? `<div class="links">${parent ? `<button type="button" class="person" data-id="${esc(parent.id)}">${esc(t('card.reportsTo', { name: parent.name }))}</button>` : ''}${crew
               .map((c) => `<button type="button" class="person" data-id="${esc(c.id)}"><span class="mini-dot" style="background:${STATUS_COLORS[c.status]}"></span>${esc(c.name)}</button>`)
               .join('')}</div>`
           : ''
@@ -302,7 +265,7 @@ export class Hud {
         ${hist
           .map(
             (h) =>
-              `<li><span class="h-kind k-${h.kind}"></span><span class="h-text">${esc(h.kind === 'message' ? `Said "${h.text}"` : h.text)}</span><time>${ago(h.ts)}</time></li>`,
+              `<li><span class="h-kind k-${h.kind}"></span><span class="h-text">${esc(h.kind === 'message' ? t('card.said', { text: h.text }) : h.text)}</span><time>${ago(h.ts)}</time></li>`,
           )
           .join('')}
       </ol>`;
@@ -416,7 +379,7 @@ export class Hud {
     tag.role.textContent = a.role.toLowerCase() === a.name.toLowerCase() ? '' : a.role;
     tag.dot.style.background = STATUS_COLORS[a.status];
     tag.root.dataset.status = a.status;
-    tag.activity.textContent = a.activity || STATUS_LABEL[a.status];
+    tag.activity.textContent = a.activity || statusLabel(a.status);
   }
 
   say(id: string, text: string, toName?: string) {
@@ -428,7 +391,7 @@ export class Hud {
       b = { root, until: 0 };
       this.bubbles.set(id, b);
     }
-    b.root.innerHTML = `${toName ? `<span class="to">To ${esc(toName)}</span>` : ''}<span class="said">${esc(text)}</span>`;
+    b.root.innerHTML = `${toName ? `<span class="to">${esc(t('bubble.to', { name: toName }))}</span>` : ''}<span class="said">${esc(text)}</span>`;
     b.root.classList.remove('out');
     // Restart the entrance animation for a fresh line.
     b.root.classList.remove('in');
@@ -437,58 +400,40 @@ export class Hud {
     b.until = performance.now() + Math.min(6500, 2600 + text.length * 45);
   }
 
-  // ---------------------------------------------------------------- connect sheet
+  // ---------------------------------------------------------------- about sheet
 
+  /** "About this floor" (plan 028, D194): what it shows and never shows, keys, credit (D190). */
   private buildSheet() {
+    const docs = BRAND.docs
+      ? `<p class="sheet-links"><a href="${esc(BRAND.docs)}" target="_blank" rel="noopener">${esc(t('about.docs'))}${icon('external')}</a></p>`
+      : '';
+    const upstream = `<a href="${esc(REPO_URL)}" target="_blank" rel="noopener noreferrer">Agent Floor</a>`;
     this.sheet.innerHTML = `
       <div class="scrim"></div>
       <section class="sheet glass" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
         <div class="sheet-head">
-          <h2 id="sheet-title">Connect your agents</h2>
-          <button type="button" class="icon-btn close" aria-label="Close">${icon('x')}</button>
+          <div>
+            <p class="eyebrow">${esc(BRAND.name)} · ${esc(BRAND.product)}</p>
+            <h2 id="sheet-title">${esc(t('about.title'))}</h2>
+          </div>
+          <button type="button" class="icon-btn close" aria-label="${esc(t('card.close'))}">${icon('x')}</button>
         </div>
-        <p class="sheet-lede">NexPatch's Agent Floor, based on <a href="https://github.com/develop212/agent-floor" target="_blank" rel="noopener">Agent Floor</a> (MIT). It runs on your machine. Your agents report what they are doing through hooks, and nothing leaves localhost.</p>
-        <div class="tabs" role="tablist">
-          ${Object.entries(SETUP)
-            .map(([k, v], i) => `<button type="button" role="tab" class="tab${i === 0 ? ' active' : ''}" data-tab="${k}" aria-selected="${i === 0}">${v.title}</button>`)
-            .join('')}
-        </div>
-        <div class="tab-body"></div>
+        <p class="sheet-lede">${esc(t('about.lede', { name: BRAND.name }))}</p>
+        <dl class="facts">
+          <dt class="eyebrow">${esc(t('about.shows'))}</dt><dd>${esc(t('about.showsText'))}</dd>
+          <dt class="eyebrow">${esc(t('about.never'))}</dt><dd>${esc(t('about.neverText'))}</dd>
+          <dt class="eyebrow">${esc(t('about.keys'))}</dt><dd>${esc(t('about.keysText'))}</dd>
+        </dl>
+        ${docs}
+        <p class="credit">${esc(t('about.credit', { link: '\u0000' })).replace('\u0000', upstream)}</p>
       </section>`;
-    const body = this.sheet.querySelector<HTMLDivElement>('.tab-body')!;
-    const show = (k: string) => {
-      const v = SETUP[k];
-      body.innerHTML = `${v.steps
-        .map(
-          (s) => `<div class="step"><p>${esc(s.label)}</p><div class="code"><pre><code>${esc(s.code)}</code></pre><button type="button" class="icon-btn copy" aria-label="Copy">${icon('copy')}</button></div></div>`,
-        )
-        .join('')}<p class="note">${esc(v.note)}</p>`;
-      body.querySelectorAll<HTMLButtonElement>('.copy').forEach((b) =>
-        b.addEventListener('click', async () => {
-          const code = b.parentElement!.querySelector('code')!.textContent || '';
-          try {
-            await navigator.clipboard.writeText(code);
-            b.innerHTML = icon('check');
-            setTimeout(() => (b.innerHTML = icon('copy')), 1400);
-          } catch {
-            /* clipboard blocked: the text is still selectable */
-          }
-        }),
-      );
-      this.sheet.querySelectorAll<HTMLButtonElement>('.tab').forEach((t) => {
-        t.classList.toggle('active', t.dataset.tab === k);
-        t.setAttribute('aria-selected', String(t.dataset.tab === k));
-      });
-    };
-    show('claude');
-    this.sheet.querySelectorAll<HTMLButtonElement>('.tab').forEach((t) => t.addEventListener('click', () => show(t.dataset.tab!)));
     this.sheet.querySelector('.close')!.addEventListener('click', () => this.closeSheet());
     this.sheet.querySelector('.scrim')!.addEventListener('click', () => this.closeSheet());
   }
 
   openSheet() {
     this.sheet.classList.add('show');
-    this.sheet.querySelector<HTMLButtonElement>('.tab.active')?.focus();
+    this.sheet.querySelector<HTMLButtonElement>('.close')?.focus();
   }
 
   closeSheet() {

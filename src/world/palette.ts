@@ -1,5 +1,7 @@
 import { Color } from 'three';
 import type { Status } from '../../shared/protocol';
+import { BRAND, token } from '../brand';
+import { t } from '../i18n';
 
 export type ThemeName = 'light' | 'dark';
 
@@ -25,76 +27,152 @@ export interface WorldPalette {
   carpetSaturation: number;
 }
 
-export const PALETTES: Record<ThemeName, WorldPalette> = {
+/**
+ * The world's colours (NexPatch plan 028, D192, D193): warm neutrals after the brand kit's
+ * tokens (--np-page, --np-card, --np-tile, --np-fg, --np-muted), so a client installation's
+ * floor takes its own neutrals; the defaults are NexPatch's (design guide). Dark is our warm
+ * dark (#131313 / #201f1f / #353534) under warm lamp light, not a blue night.
+ * `refreshPalette(theme)` reads the tokens again after a theme change; the rest reads
+ * PALETTES[theme] as before.
+ */
+const BASE: Record<ThemeName, WorldPalette> = {
   light: {
-    sky: '#ebe7e3',
+    sky: '#e9e4df',
     skyHorizon: '#f6f4f3',
-    floor: '#ece8e4',
+    floor: '#ebe6e1',
     wall: '#f8f6f4',
-    wallTrim: '#e0dad5',
+    wallTrim: '#e2dbd5',
     wood: '#c9a77f',
     woodDark: '#8c6a4a',
-    metal: '#9aa3ae',
-    chair: '#1c1b1b',
-    screenOff: '#1b1f27',
+    metal: '#a39b95',
+    chair: '#201f1f',
+    screenOff: '#1c1b1b',
     hemiSky: '#ffffff',
-    hemiGround: '#c4ccd6',
+    hemiGround: '#d6ccc4',
     hemiIntensity: 1.55,
     sunColor: '#fff4e6',
     sunIntensity: 2.3,
     lampIntensity: 0.25,
     bloom: 0.12,
-    carpetLightness: 0.76,
-    carpetSaturation: 0.45,
+    carpetLightness: 0.84,
+    carpetSaturation: 0.1,
   },
   dark: {
-    sky: '#0b0e13',
-    skyHorizon: '#131821',
-    floor: '#141920',
-    wall: '#1d232c',
-    wallTrim: '#2a313c',
+    sky: '#0e0e0e',
+    skyHorizon: '#1c1b1b',
+    floor: '#181717',
+    wall: '#2a2827',
+    wallTrim: '#353534',
     wood: '#6b5440',
     woodDark: '#3e3026',
-    metal: '#5d6672',
-    chair: '#11141a',
-    screenOff: '#07090c',
-    hemiSky: '#8fa3c7',
-    hemiGround: '#1a1f27',
-    hemiIntensity: 0.8,
-    sunColor: '#9fb4ff',
-    sunIntensity: 0.7,
+    metal: '#5f5853',
+    chair: '#151414',
+    screenOff: '#0e0e0e',
+    hemiSky: '#c9b8ad',
+    hemiGround: '#1c1b1b',
+    hemiIntensity: 0.7,
+    sunColor: '#ffe2cc',
+    sunIntensity: 0.55,
     lampIntensity: 1.6,
-    bloom: 0.9,
+    bloom: 0.8,
     carpetLightness: 0.2,
-    carpetSaturation: 0.22,
+    carpetSaturation: 0.08,
   },
 };
 
-/** Semantic status colours. Used on screens, badges and name tags. */
-export const STATUS_COLORS: Record<Status, string> = {
-  idle: '#8a94a6',
-  thinking: '#38bdf8',
-  working: '#3b82f6',
-  waiting: '#f5a524',
-  done: '#22c55e',
-  error: '#ef4444',
-  offline: '#5b6170',
+export const PALETTES: Record<ThemeName, WorldPalette> = {
+  light: { ...BASE.light },
+  dark: { ...BASE.dark },
 };
 
-export const STATUS_LABEL: Record<Status, string> = {
-  idle: 'Idle',
-  thinking: 'Thinking',
-  working: 'Working',
-  waiting: 'Needs you',
-  done: 'Done',
-  error: 'Error',
-  offline: 'Left',
+const c = (v: string) => new Color(v);
+const mixHex = (a: string, b: string, k: number) => '#' + c(a).lerp(c(b), k).getHexString();
+
+/** Re-read the brand kit's neutrals for `theme`; call after the page's data-theme changed. */
+export function refreshPalette(theme: ThemeName) {
+  const b = BASE[theme];
+  const p = PALETTES[theme];
+  const page = safe(token('page', ''), theme === 'dark' ? '#131313' : '#ffffff');
+  const card = safe(token('card', ''), theme === 'dark' ? '#201f1f' : '#f2efec');
+  const tile = safe(token('tile', ''), theme === 'dark' ? '#2a2a2a' : '#eae5e0');
+  if (theme === 'dark') {
+    p.sky = mixHex(page, '#000000', 0.3);
+    p.skyHorizon = mixHex(page, card, 0.6);
+    p.floor = mixHex(page, card, 0.4);
+    p.wall = mixHex(card, tile, 0.6);
+    p.wallTrim = mixHex(tile, '#ffffff', 0.06);
+    p.hemiGround = mixHex(page, card, 0.5);
+  } else {
+    p.sky = mixHex(card, tile, 0.5);
+    p.skyHorizon = mixHex(page, card, 0.5);
+    p.floor = mixHex(card, tile, 0.3);
+    p.wall = mixHex(page, card, 0.35);
+    p.wallTrim = mixHex(tile, '#000000', 0.04);
+    p.hemiGround = mixHex(tile, '#a08a7a', 0.25);
+  }
+  for (const k of ['wood', 'woodDark', 'metal', 'chair', 'screenOff', 'hemiSky', 'hemiIntensity', 'sunColor', 'sunIntensity', 'lampIntensity', 'bloom', 'carpetLightness', 'carpetSaturation'] as const) {
+    (p as unknown as Record<string, unknown>)[k] = b[k];
+  }
+  refreshStatus(theme);
+}
+
+/** A colour from a token if three.js can read it (hex or rgb()); else the fallback. */
+function safe(v: string, fallback: string) {
+  return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) || /^rgb\(/i.test(v) ? v : fallback;
+}
+
+/**
+ * Status colours (D193): the guide's semantic set. Thinking and working share one colour
+ * (the guide's blue) and differ by motion; done and error follow the kit's green and red.
+ * STATUS_COLORS follows the page's theme (HUD, 3D rings); screens are always dark and
+ * whiteboards always light, so they ask for their own set.
+ */
+const STATUS_BASE: Record<ThemeName, Record<Status, string>> = {
+  light: {
+    idle: '#8a7a72',
+    thinking: '#0559d4',
+    working: '#0559d4',
+    waiting: '#f59e0b',
+    done: '#15803d',
+    error: '#b3261e',
+    offline: '#b5aaa4',
+  },
+  dark: {
+    idle: '#a69288',
+    thinking: '#b1c5ff',
+    working: '#b1c5ff',
+    waiting: '#f59e0b',
+    done: '#22c55e',
+    error: '#ffb4ab',
+    offline: '#5f5551',
+  },
 };
 
-export const ACCENT = '#ff571a';
+export const STATUS_COLORS: Record<Status, string> = { ...STATUS_BASE.light };
 
-/** Shirt colours, keyed by role so the same role looks the same in every team. */
-const SHIRTS = ['#3d5a80', '#e07a5f', '#81b29a', '#f2cc8f', '#6d597a', '#457b9d', '#e76f51', '#2a9d8f', '#bc6c25', '#577590', '#d62828', '#4d908e'];
+function refreshStatus(theme: ThemeName) {
+  Object.assign(STATUS_COLORS, STATUS_BASE[theme]);
+  STATUS_COLORS.done = safe(token('green', ''), STATUS_BASE[theme].done);
+  STATUS_COLORS.error = safe(token('red', ''), STATUS_BASE[theme].error);
+  if (theme === 'light') STATUS_COLORS.done = STATUS_BASE.light.done;
+}
+
+/** The status colours on a given ground: 'dark' for screens, 'light' for whiteboards. */
+export function statusColors(ground: ThemeName) {
+  return STATUS_BASE[ground];
+}
+
+export function statusLabel(status: Status) {
+  return t(`status.${status}` as Parameters<typeof t>[0]);
+}
+
+/** The installation's filled accent (BRAND.accent; ours: UI orange #ff571a). */
+export function accent() {
+  return BRAND.accent;
+}
+
+/** Shirt colours: six muted, warm tones; the lead wears the accent (D193). */
+const SHIRTS = ['#5b6475', '#7a6a5d', '#4f5d56', '#8a7f72', '#3f4a5a', '#6e5a63'];
 const SKIN = ['#f1c7a5', '#e0ac85', '#c68863', '#9c6644', '#7a4a2e', '#f6d5bd', '#d9a066'];
 const HAIR = ['#1f1a17', '#3b2a20', '#6b4423', '#a5682a', '#d9b26f', '#b6b6b6', '#2f2f3a', '#7c2d12'];
 
@@ -107,13 +185,9 @@ export function hash(value: string) {
   return h >>> 0;
 }
 
-const ROLE_SHIRT: Record<string, string> = {
-  lead: '#ff571a',
-};
-
 export function shirtFor(role: string) {
   const key = role.toLowerCase();
-  return ROLE_SHIRT[key] || SHIRTS[hash(key) % SHIRTS.length];
+  return key === 'lead' ? BRAND.accent : SHIRTS[hash(key) % SHIRTS.length];
 }
 
 export function looksFor(id: string) {
@@ -123,17 +197,28 @@ export function looksFor(id: string) {
     hair: HAIR[(h >>> 4) % HAIR.length],
     hairStyle: (h >>> 8) % 5,
     glasses: ((h >>> 12) & 7) === 0,
-    pants: ['#2b2f3a', '#3a4252', '#4a3f35', '#23324a'][(h >>> 14) % 4],
+    pants: ['#2b2a29', '#3b3735', '#4a3f35', '#33363d'][(h >>> 14) % 4],
   };
 }
 
-export function teamColor(hue: number, theme: ThemeName) {
-  const p = PALETTES[theme];
-  return new Color().setHSL(hue / 360, p.carpetSaturation, p.carpetLightness);
-}
+/**
+ * Team colours (D193): offices are neutral, each with a thin edge in one of three colours,
+ * the installation's accent and the guide's blue and purple, in the order teams arrive
+ * (protocol's TEAM_HUES), so one accent leads and no office shouts.
+ */
+// Keep in step with TEAM_HUES in shared/protocol.js.
+const TEAM_HUES = [212, 152, 28, 340, 262, 188, 96, 8];
 
 export function teamAccent(hue: number) {
-  return new Color().setHSL(hue / 360, 0.62, 0.55);
+  const i = Math.max(0, TEAM_HUES.indexOf(hue));
+  return c([BRAND.accent, BRAND.secondary, BRAND.tertiary][i % 3]);
+}
+
+/** The office carpet: the theme's neutral with a breath of the team's colour. */
+export function teamColor(hue: number, theme: ThemeName) {
+  const p = PALETTES[theme];
+  const base = theme === 'dark' ? c(p.floor).lerp(c('#ffffff'), 0.07) : c(p.floor).lerp(c('#000000'), 0.05);
+  return base.lerp(teamAccent(hue), theme === 'dark' ? 0.06 : 0.08);
 }
 
 export function sourceLabel(source: string) {

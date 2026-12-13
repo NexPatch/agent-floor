@@ -66,9 +66,9 @@ export class Workstation {
     this.screen = new Screen(h % 97);
     // Fixed colours so the whole desk bakes into one mesh.
     const wood = clay('#c9a77f', { roughness: 0.75 });
-    const metal = clay('#9aa3ae', { roughness: 0.45 });
-    const dark = clay('#2d3340');
-    const screenOff = clay('#1b1f27', { roughness: 0.3 });
+    const metal = clay('#a39b95', { roughness: 0.45 });
+    const dark = clay('#2b2a29');
+    const screenOff = clay('#1c1b1b', { roughness: 0.3 });
     const k = new Kit();
 
     // Desk: top, side panels, modesty panel, cable tray. Desk frame is in front (-Z).
@@ -175,7 +175,7 @@ export class Workstation {
 
     // Chair: seat, back, armrests, gas lift, star base with casters.
     const ck = new Kit();
-    const fabric = clay(['#2d3340', '#3a4a5c', '#4a3f4f', '#2f4a45'][(h >> 5) % 4]);
+    const fabric = clay(['#2b2a29', '#3b3735', '#4a3f45', '#33363d'][(h >> 5) % 4]);
     ck.add(G.rbox(0.5, 0.08, 0.46, 0.04), fabric, 0, 0.46, 0.04);
     ck.add(G.rbox(0.48, 0.52, 0.07, 0.05), fabric, 0, 0.8, 0.29, { rx: 0.08 });
     for (const sx of [-1, 1]) {
