@@ -136,6 +136,9 @@ const ROLES = { Leon: 'Teamleitung', Rita: 'Recherche', Cem: 'CRM', Arne: 'Angeb
 
 function showroomStory() {
   const raw = JSON.parse(fs.readFileSync(path.resolve(process.env.EVENTS || 'events.json'), 'utf8'));
+  // The run's input and results (showcases sales/demo/video_results.py): what the cards show.
+  const R = JSON.parse(fs.readFileSync(path.resolve(process.env.RESULTS || 'results.json'), 'utf8'));
+  const REASON = (R.review && R.review.reason) || '';
   const lead = raw[0][1].agent;
   const names = new Map(raw.filter(([, e]) => e.type === 'join').map(([, e]) => [e.agent, e.name]));
   // One desk per colleague (plan 027, D187): every delegated run of Arne is Arne at his desk.
@@ -144,12 +147,17 @@ function showroomStory() {
   const joins = raw.filter(([, e]) => e.type === 'join' && e.agent !== lead).map(([t, e]) => [t, e.name]);
   const at = (name, n = 1) => joins.filter(([, w]) => w === name)[n - 1][0];
   const piaFirst = raw.find(([, e]) => e.type === 'join' && e.name === 'Pia')[1].agent;
-  const piaRefusal = raw.find(([, e]) => e.agent === piaFirst && e.type === 'status')[0];
-  // Run seconds -> video seconds (35 s, D188): each wave and Pia's refusal get their own beat.
-  const ANCHORS = [
-    [0, 2.6], [at('Rita'), 5.6], [at('Arne'), 11.0], [at('Pia'), 16.0], [piaRefusal, 19.8],
-    [at('Arne', 2), 21.0], [at('Pia', 2), 23.6], [at('Cem', 2), 26.0], [leadEnd, 30.6],
-  ];
+  const piaDone = raw.find(([, e]) => e.agent === piaFirst && e.type === 'status')[0];
+  // How the offer came back, as the run's transcript says (showcases sales/demo/video_results.py):
+  // refused (Pia said no), note (Pia noticed something, Leon sent it back) or approved.
+  const KIND = (R.review && R.review.kind) || 'approved';
+  const sentBack = KIND !== 'approved';
+  // Run seconds -> video seconds (D188): each wave and Pia's review get their own beat.
+  const ANCHORS = sentBack
+    ? [[0, 5.0], [at('Rita'), 7.6], [at('Arne'), 13.0], [at('Pia'), 18.0], [piaDone, 21.8],
+       [at('Arne', 2), 23.0], [at('Pia', 2), 25.6], [leadEnd, 31.6]]
+    : [[0, 5.0], [at('Rita'), 7.6], [at('Arne'), 13.0], [at('Pia'), 18.0], [piaDone, 22.4], [leadEnd, 31.6]];
+  const minutes = Math.max(1, Math.round(leadEnd / 60));
   const map = (t) => {
     for (let i = 1; i < ANCHORS.length; i++) {
       const [r0, v0] = ANCHORS[i - 1], [r1, v1] = ANCHORS[i];
@@ -186,8 +194,10 @@ function showroomStory() {
     if (o.text) o.text = de(o.text);
     // Pia's first review answered „FREIGABE: nein" (the customer's name was misspelt); the timeline
     // only knows „done", so her desk shows the refusal she actually wrote.
-    if (e.agent === piaFirst && e.type === 'status') Object.assign(o, { status: 'error', activity: 'FREIGABE: nein – Firmenname falsch' });
-    if (e.agent === piaFirst && e.type === 'message') o.text = 'Zurück an Arne: Firmenname falsch';
+    if (KIND === 'refused' && e.agent === piaFirst && e.type === 'status') Object.assign(o, { status: 'error', activity: `FREIGABE: nein – ${REASON}` });
+    if (KIND === 'refused' && e.agent === piaFirst && e.type === 'message') o.text = `Zurück an Arne: ${REASON}`;
+    if (KIND === 'note' && e.agent === piaFirst && e.type === 'status') Object.assign(o, { status: 'waiting', activity: 'Freigabe mit Hinweis' });
+    if (KIND === 'note' && e.agent === piaFirst && e.type === 'message') o.text = 'Hinweis: Termine weichen ab';
     beats.push([v, ev(o)]);
   }
   // A slow dolly round the office (D188): the camera's goal moves a little every frame and the
@@ -204,33 +214,43 @@ function showroomStory() {
     }
   };
   beats.push([-1.5, office(36, 22)]);
-  dolly(0, 18.4, 38, 30, 22, 19);
-  dolly(23.2, 27.4, 34, 28, 20.5, 19);
+  dolly(0, 20.4, 38, 30, 22, 19);
+  dolly(25.2, 29.4, 34, 28, 20.5, 19);
   beats.push(
     [0, show('title')],
     [2.2, off('title')],
-    [2.6, say('Eine Anfrage kommt rein.', '„KI-Training für 50 Führungskräfte“')],
-    [5.6, say('Leon verteilt die Arbeit.', 'Rita recherchiert · Cem trägt ins CRM ein')],
-    [11.0, say('Angebot und Termine.', 'Arne rechnet · Kim plant')],
-    [16.0, say('Pia prüft das Angebot …')],
-    [18.6, `__floor.focusAgent('pia')`],
-    [19.8, say('… und schickt es zurück.', 'Firmenname falsch geschrieben')],
-    [23.6, say('Arne korrigiert. Pia gibt frei.')],
-    [27.6, `__floor.focusAgent('leon')`],
-    [28.0, say('Bereit zur Freigabe.', 'Angebot · Termine · CRM · Antwort-Entwurf')],
-    [31.4, hush],
-    [31.5, on('outro')],
+    [2.4, on('mail')],
+    [2.6, say('Eine Anfrage kommt rein.', 'Per Mail, ohne Prompt')],
+    [5.0, `document.getElementById('mail').classList.add('away')`],
+    [5.8, say('Leon verteilt die Arbeit.', 'Rita recherchiert · Cem trägt ins CRM ein')],
+    [13.0, say('Angebot und Termine.', 'Arne rechnet · Kim plant')],
+    [18.0, say('Pia prüft Angebot und Termine …')],
+    [20.6, `__floor.focusAgent('pia')`],
+    ...(KIND === 'refused'
+      ? [[21.8, say('… und schickt es zurück.', REASON)], [25.6, say('Arne korrigiert. Pia gibt frei.')]]
+      : KIND === 'note'
+        ? [[21.8, say('… und findet eine Abweichung.', REASON)], [22.9, `__floor.focusAgent('leon')`],
+           [23.1, say('Leon schickt es an Arne zurück.')], [25.6, say('Arne korrigiert. Pia prüft nach: Freigabe.')]]
+        : [[22.4, say('… und gibt frei.', 'Preise, Gruppen und Termine nachgerechnet')], [25.6, say('Leon schreibt die Antwort.', 'mit Angebot und drei Terminen')]]),
+    [29.6, `__floor.focusAgent('leon')`],
+    [31.8, hush],
+    [32.0, on('res')],
+    [32.2, say('Bereit zur Freigabe.', 'Nichts wurde verschickt')],
+    [36.2, `document.querySelector('#res .approve').classList.add('press')`],
+    [37.4, hush],
+    [37.6, on('outro')],
   );
   beats.sort((a, b) => a[0] - b[0]);
   return {
     warmup: 14,
-    length: 35,
+    length: 40,
     url: '/?stats&rec',
     brand: true,
     overlay:
       brandCard('title', 'AgenticOS', 'Eine Anfrage. Sechs Agenten.', 'NexPatch · Agent Floor') +
+      mailCard(R.mail) + resultsCard(R) +
       '<div class="cap" id="cap"></div>' +
-      brandCard('outro', '0 Anweisungen.<br>1 Ergebnis.', '13 Minuten Teamarbeit in 35 Sekunden',
+      brandCard('outro', '0 Anweisungen.<br>1 Ergebnis.', `${minutes} Minuten Teamarbeit in 40 Sekunden`,
         'AgenticOS by NexPatch', 'Beispielfirma und Beispielpreise, alles erfunden'),
     beats,
   };
@@ -245,6 +265,43 @@ const brandCard = (id, title, sub, eyebrow, note = '') => `
     <div class="nx-eyebrow">${eyebrow}</div>
     <h1>${title}</h1>
     <div class="sub">${sub}</div>${note ? `<div class="nx-note">${note}</div>` : ''}
+  </div></div>`;
+
+const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// The input: the inquiry as it arrives, a mail.
+const mailCard = (m) => `
+  <div class="scene" id="mail"><div class="mailcard">
+    <div class="nx-kicker">Posteingang · Vertrieb</div>
+    <div class="from"><span class="avatar">${esc(m.from[0])}</span><div><b>${esc(m.from)}</b><span>${esc(m.company)}</span></div><time>${esc(m.time)}</time></div>
+    <div class="subject">${esc(m.subject)}</div>
+    ${m.body.map((l) => `<p>${esc(l)}</p>`).join('')}
+  </div></div>`;
+
+// The results: what the team produced, each card from the run.
+const resultsCard = (r) => `
+  <div class="scene" id="res"><div class="nxgrid">
+    <div class="nxcard offer" style="--d:0ms">
+      <div class="nx-kicker">Angebot ${esc(r.offer.no)} <span class="by">Arne</span></div>
+      <table>${r.offer.rows.map((row) => `<tr><td>${esc(row[0])}</td><td>${esc(row[1])}</td><td>${esc(row[2])}</td></tr>`).join('')}</table>
+      <div class="sum"><span>Netto</span><b>${esc(r.offer.net)}</b></div>
+      <div class="sum gross"><span>Brutto</span><b>${esc(r.offer.gross)}</b></div>
+      <div class="ok">✓ geprüft von Pia</div>
+    </div>
+    <div class="nxcard slots" style="--d:350ms">
+      <div class="nx-kicker">Termine <span class="by">Kim</span></div>
+      ${r.slots.map((t) => `<div class="slot">${esc(t)}</div>`).join('')}
+    </div>
+    <div class="nxcard crm" style="--d:650ms">
+      <div class="nx-kicker">CRM <span class="by">Cem</span></div>
+      <b>${esc(r.crm.id)}</b><div>${esc(r.crm.title)}</div><div class="nxtag">${esc(r.crm.phase)}</div>
+    </div>
+    <div class="nxcard reply" style="--d:950ms">
+      <div class="nx-kicker">Antwort-Entwurf <span class="by">Leon</span></div>
+      <div class="to">An ${esc(r.reply.to)}</div><div class="subject">${esc(r.reply.subject)}</div>
+      ${r.reply.lines.map((l) => `<p>${esc(l)}</p>`).join('')}
+      <div class="approve">Freigeben</div>
+    </div>
   </div></div>`;
 
 const BRAND_CSS = `
@@ -265,6 +322,53 @@ const BRAND_CSS = `
     border-radius: 3px !important; box-shadow: 0 0 30px rgba(255,181,158,0.18) !important;
     font-family: 'Space Grotesk Variable', 'Inter Variable', sans-serif !important; font-weight: 600 !important; letter-spacing: -0.015em !important;
     backdrop-filter: blur(16px) saturate(1.2) !important; }
+  #rec .scene { position: absolute; left: 30px; right: 70px; top: 262px; bottom: 196px; display: grid; align-content: center; opacity: 0;
+    transition: opacity 500ms ease; }
+  #rec .scene.on { opacity: 1; }
+  #rec #res { box-shadow: 0 0 0 3000px rgba(19,19,19,0.38); background: rgba(19,19,19,0.38); }
+  #rec .nx-kicker { font: 500 11px/1 'JetBrains Mono Variable', ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.16em;
+    color: #ad897e; margin-bottom: 12px; display: flex; justify-content: space-between; }
+  #rec .nx-kicker .by { color: #ffb59e; }
+  #rec .mailcard { background: #f6f4f3; color: #1c1b1b; border: 1px solid #e5e2e1; border-radius: 3px; padding: 20px 20px 16px;
+    box-shadow: 0 24px 60px -20px rgba(19,19,19,0.55); transform: translateY(24px) scale(0.97);
+    transition: transform 700ms cubic-bezier(0.22,1,0.36,1), opacity 600ms ease; }
+  #rec #mail.on .mailcard { transform: none; }
+  #rec #mail.away .mailcard { transform: translate(-40px, 120px) scale(0.12); opacity: 0; transition: transform 800ms cubic-bezier(0.55,0,0.7,0.2), opacity 700ms ease 150ms; }
+  #rec .mailcard .nx-kicker { color: #6b5d57; }
+  #rec .from { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; margin-bottom: 12px; }
+  #rec .from .avatar { width: 34px; height: 34px; border-radius: 50%; background: #0559d4; color: #fff; display: grid; place-items: center;
+    font: 600 15px/1 'Space Grotesk Variable', sans-serif; }
+  #rec .from b { display: block; font: 600 15px/1.2 'Inter Variable', sans-serif; }
+  #rec .from span { font-size: 12px; color: #6b5d57; }
+  #rec .from time { font: 500 11px 'JetBrains Mono Variable', monospace; color: #6b5d57; }
+  #rec .mailcard .subject { font: 700 17px/1.25 'Space Grotesk Variable', sans-serif; margin-bottom: 8px; }
+  #rec .mailcard p { margin: 0 0 6px; font-size: 13.5px; line-height: 1.45; color: #1c1b1b; }
+  #rec #res .nxgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #rec #res .nxcard { background: rgba(19,19,19,0.92); color: #e5e2e1; border: 1px solid rgba(255,255,255,0.1); border-radius: 3px;
+    padding: 12px 12px 11px; font-size: 12px; line-height: 1.35; opacity: 0; transform: translateY(18px);
+    transition: opacity 500ms ease var(--d), transform 700ms cubic-bezier(0.22,1,0.36,1) var(--d); }
+  #rec #res.on .nxcard { opacity: 1; transform: none; }
+  #rec #res .offer, #rec #res .reply { grid-column: 1 / -1; }
+  #rec #res table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  #rec #res td { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.06); vertical-align: top; }
+  #rec #res td:nth-child(2) { color: #ad897e; padding: 3px 8px; white-space: nowrap; }
+  #rec #res td:last-child { text-align: right; font-family: 'JetBrains Mono Variable', monospace; white-space: nowrap; }
+  #rec #res .sum { display: flex; justify-content: space-between; margin-top: 6px; font-family: 'JetBrains Mono Variable', monospace; }
+  #rec #res .sum.gross { margin-top: 2px; color: #ad897e; }
+  #rec #res .sum b { color: #fff; }
+  #rec #res .ok { margin-top: 8px; color: #22c55e; font: 600 11.5px 'JetBrains Mono Variable', monospace; }
+  #rec #res .slot { padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-family: 'JetBrains Mono Variable', monospace; font-size: 11px; }
+  #rec #res .crm b { font-family: 'JetBrains Mono Variable', monospace; color: #fff; }
+  #rec #res .nxtag { display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 999px; background: rgba(177,197,255,0.15); color: #b1c5ff;
+    font: 500 10.5px 'JetBrains Mono Variable', monospace; text-transform: uppercase; letter-spacing: 0.1em; }
+  #rec #res .reply .to { color: #ad897e; font-size: 11px; }
+  #rec #res .reply .subject { font: 600 13px/1.3 'Space Grotesk Variable', sans-serif; margin: 3px 0 6px; }
+  #rec #res .reply p { margin: 0 0 4px; color: #c9c3c1; }
+  #rec #res .approve { margin-top: 10px; display: inline-block; padding: 9px 18px; background: #ff571a; color: #fff; border-radius: 2px;
+    font: 700 12px/1 'Space Grotesk Variable', sans-serif; text-transform: uppercase; letter-spacing: 0.06em;
+    box-shadow: 0 0 15px rgba(255,87,26,0.4); transition: transform 180ms ease, box-shadow 300ms ease; }
+  #rec #res .approve.press { transform: scale(0.94); box-shadow: 0 0 30px rgba(255,181,158,0.6); }
+  #rec #res .approve.press::after { content: '  ✓'; }
   #rec .cap small { color: #ffb59e !important; font: 500 15px/1.3 'JetBrains Mono Variable', ui-monospace, monospace !important;
     letter-spacing: 0.04em !important; margin-top: 8px !important; }
 `;
