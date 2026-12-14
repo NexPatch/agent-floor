@@ -236,6 +236,7 @@ button {
   text-transform: uppercase;
   letter-spacing: 0.18em;
   color: var(--text-3);
+  white-space: nowrap;
 }
 
 .mode {
@@ -1187,6 +1188,13 @@ button {
 
   .sheet {
     padding: 18px;
+  }
+}
+
+@media (max-width: 479px) {
+  /* The mark alone: the product label would crowd the world switcher. */
+  .brand-product {
+    display: none;
   }
 }
 
