@@ -12,7 +12,7 @@ This is NexPatch's fork of [develop212/agent-floor](https://github.com/develop21
 - Our changes arrive on `nexpatch/*` branches through pull requests into
   `nexpatch/main`. The image is built from a reviewed commit of `nexpatch/main`.
 
-## What we changed (package version `0.1.0-nexpatch.2`)
+## What we changed (package version `0.1.0-nexpatch.3`)
 
 **Worlds** (`server/index.mjs`, `shared/protocol.js`). One floor per world,
 for us one per organization (NexPatch, Kanzlei Musterfrau). Events carry
@@ -74,6 +74,33 @@ paths only) and the brand kit's `tokens.css` (`--np-*`), `icon.svg`, `logo.svg`,
   idle screens, a thin gradient line along the corridor, a branded loading screen.
 - **Panels**: 2 px corners, 1 px hairlines, glows instead of drop shadows, mono
   eyebrows for labels.
+
+**The whole token contract** (NexPatch plan 043, D300). The interface reads every value of
+the brand kit's `nexpatch/1` contract and none of its own: the agent states
+`--np-state-working` (thinking shares it, told apart by motion), `--np-state-needs` and
+`--np-state-done`, error `--np-red`; fonts `--np-font`, `--np-font-heading`,
+`--np-font-mono` (the canvases draw with the same families); `--np-radius`; the glass
+panels `--np-glass`, `--np-glass-border`, `--np-glass-blur`; the ambient glows
+`--np-glow-1..3`. `brand.json` adds `fonts` (the kit's `fonts.css`, D241: the fork bundles
+no fonts any more), `guide` (the style guide, linked in "About this floor") and `states`
+(the dark agent-state colours for the always-dark screens).
+
+- **Fallbacks are generated**, never typed: `scripts/brand-fallback.mjs` writes
+  `src/brand/fallback.css` and `fallback.ts` from app-kit's public generated tokens at the
+  tag in `package.json` `nexpatch.appKit`; `npm run lint` fails when they differ from that
+  tag. New state colours come as `[brand]` keys and tokens in infra, never as fork values.
+- **No colour values in interface code**: `scripts/lint-colours.mjs` (in `npm run lint`
+  and CI) refuses hex and `rgb()`-style values in `src/styles.css`, `src/main.ts`,
+  `src/ui/`, the hero and the HTML pages. The 3D world's materials may name their own.
+
+**Faster** (NexPatch plan 043, D299). The loop draws only while the floor is in view and
+the tab is visible; daylight renders straight to the canvas with the browser's
+anti-aliasing (the composer exists only for bloom at night and recordings); shaders are
+compiled (`compileAsync`) before the loading screen goes; brand, tokens, fonts and logos
+load under one 2.5 s deadline instead of a chain of timeouts; resolution steps need 90
+slow or 600 fast frames and come at most every four seconds; the container size is read
+on resize, not every frame; `PCFSoftShadowMap` (gone in three.js r18x) is `PCFShadowMap`;
+a desk's chair fabric no longer gets an undefined colour (`>>>`, not `>>`).
 
 ## Security notes
 

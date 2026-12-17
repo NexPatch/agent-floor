@@ -237,16 +237,16 @@ export class TeamRoom {
         ctx.textBaseline = 'middle';
         if (org) {
           ctx.fillStyle = '#ad897e';
-          ctx.font = `500 30px ${MONO_FONT}`;
+          ctx.font = `500 30px ${MONO_FONT()}`;
           ctx.letterSpacing = '6px';
           ctx.fillText(fit(ctx, org.toUpperCase(), canvas.width - 110), 56, 54);
           ctx.letterSpacing = '0px';
           ctx.fillStyle = '#e5e2e1';
-          ctx.font = `600 74px ${DISPLAY_FONT}`;
+          ctx.font = `600 74px ${DISPLAY_FONT()}`;
           ctx.fillText(fit(ctx, team.name, canvas.width - 110), 54, 126);
         } else {
           ctx.fillStyle = '#e5e2e1';
-          ctx.font = `600 86px ${DISPLAY_FONT}`;
+          ctx.font = `600 86px ${DISPLAY_FONT()}`;
           ctx.fillText(fit(ctx, team.name, canvas.width - 110), 54, 100);
         }
         texture.needsUpdate = true;
@@ -261,10 +261,10 @@ export class TeamRoom {
         ctx.rect(12, 74, 14, 116);
         ctx.fill();
         ctx.fillStyle = dark ? 'rgba(229,226,225,0.78)' : 'rgba(28,27,27,0.72)';
-        ctx.font = `700 104px ${DISPLAY_FONT}`;
+        ctx.font = `700 104px ${DISPLAY_FONT()}`;
         ctx.textBaseline = 'alphabetic';
         ctx.fillText(fit(ctx, team.name.toUpperCase(), 960), 60, 160);
-        ctx.font = `500 36px ${MONO_FONT}`;
+        ctx.font = `500 36px ${MONO_FONT()}`;
         ctx.letterSpacing = '6px';
         ctx.fillText(agents.length === 1 ? t('decal.agent') : t('decal.agents', { n: agents.length }), 64, 222);
         ctx.letterSpacing = '0px';
@@ -281,13 +281,13 @@ export class TeamRoom {
       ctx.fillStyle = '#fbfaf9';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = '#8a7a72';
-      ctx.font = `500 28px ${MONO_FONT}`;
+      ctx.font = `500 28px ${MONO_FONT()}`;
       ctx.letterSpacing = '5px';
       ctx.textBaseline = 'alphabetic';
       ctx.fillText(t('board.title').toUpperCase(), 36, 66);
       ctx.letterSpacing = '0px';
       ctx.fillStyle = '#1c1b1b';
-      ctx.font = `600 54px ${DISPLAY_FONT}`;
+      ctx.font = `600 54px ${DISPLAY_FONT()}`;
       const lines = wrap(ctx, team.task || t('board.none'), canvas.width - 72, 3);
       lines.forEach((l, i) => ctx.fillText(l, 36, 136 + i * 62));
       // Marker doodle: a hand-drawn underline.

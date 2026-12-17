@@ -19,5 +19,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # NexPatch plan 043 (D300): no colour values in interface code, fallback = app-kit's.
+      - run: npm run lint
+        if: matrix.node == 22
       - run: npm run build
         if: matrix.node == 22
