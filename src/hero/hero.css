@@ -8,6 +8,15 @@ body {
   height: 100%;
   overflow: hidden;
   background: transparent;
+}
+
+/* Opened on its own rather than in a page's frame: the theme's page colour. */
+.standalone,
+.standalone body {
+  background: var(--np-page);
+}
+
+body {
   color: var(--np-fg);
   font: 400 14px/1.4 var(--np-font);
   -webkit-font-smoothing: antialiased;

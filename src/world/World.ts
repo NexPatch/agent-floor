@@ -328,6 +328,13 @@ export class World {
     this.hemi.intensity = p.hemiIntensity;
     this.sun.color.set(p.sunColor);
     this.sun.intensity = p.sunIntensity;
+    // The hero's night has no point lights or bloom (D297): more sky and moon instead, so the
+    // building reads as a warm evening, not a black block (plan 043).
+    if (this.hero && theme === 'dark') {
+      this.hemi.intensity = p.hemiIntensity * 2.1;
+      this.hemi.groundColor.set(p.wallTrim);
+      this.sun.intensity = p.sunIntensity * 2.4;
+    }
     this.bloomStrength = p.bloom;
     if (this.bloom) this.bloom.strength = p.bloom;
     // Bloom only matters at night: in daylight the scene renders straight to the canvas.
@@ -605,7 +612,11 @@ export class World {
     this.flyTo(target, target.clone().add(dir.multiplyScalar(9)), id);
   }
 
-  focusTeam(id: string) {
+  /**
+   * Look at a team's office. `amount` below 1 only leans the whole-building view that way
+   * (the hero, plan 043: the building stays in the picture while work is handed over).
+   */
+  focusTeam(id: string, amount = 1) {
     const r = this.rooms.get(id);
     if (!r) return;
     this.autoFrame = false;
@@ -614,7 +625,13 @@ export class World {
     const target = new Vector3(c.x, 0.6, c.z);
     const dir = new Vector3(0.55, 0.85, 1).normalize();
     const dist = this.fitDistance([{ x: c.x, z: c.z, w, d }], target, dir, 0.92);
-    this.flyTo(target, target.clone().add(dir.multiplyScalar(dist)), null);
+    const position = target.clone().add(dir.multiplyScalar(dist));
+    if (amount < 1) {
+      const whole = this.wholeView();
+      target.lerpVectors(whole.target, target, amount);
+      position.lerpVectors(whole.position, position, amount);
+    }
+    this.flyTo(target, position, null);
   }
 
   /**
@@ -673,15 +690,21 @@ export class World {
     return dist;
   }
 
-  frameAll(instant = false) {
+  /** Where the camera stands to see the whole building (frameAll), without moving it. */
+  private wholeView() {
     const b = this.footprint();
-    this.framedKey = `${b.w.toFixed(1)}x${b.d.toFixed(1)}`;
-    this.autoFrame = true;
     const target = new Vector3(b.cx, 0.4, b.cz);
     // Portrait: look more head-on so the stacked rooms run up the screen.
     const dir = (this.portrait ? new Vector3(0.15, 1.5, 1) : new Vector3(0.55, 0.95, 1)).normalize();
     const dist = this.fitDistance([{ x: b.cx, z: b.cz, w: b.w, d: b.d }], target, dir, 0.97);
-    const position = target.clone().add(dir.multiplyScalar(Math.max(dist, 12)));
+    return { target, position: target.clone().add(dir.multiplyScalar(Math.max(dist, 12))) };
+  }
+
+  frameAll(instant = false) {
+    const b = this.footprint();
+    this.framedKey = `${b.w.toFixed(1)}x${b.d.toFixed(1)}`;
+    this.autoFrame = true;
+    const { target, position } = this.wholeView();
     if (instant) {
       this.controls.target.copy(target);
       this.camera.position.copy(position);

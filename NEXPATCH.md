@@ -12,7 +12,7 @@ This is NexPatch's fork of [develop212/agent-floor](https://github.com/develop21
 - Our changes arrive on `nexpatch/*` branches through pull requests into
   `nexpatch/main`. The image is built from a reviewed commit of `nexpatch/main`.
 
-## What we changed (package version `0.1.0-nexpatch.4`)
+## What we changed (package version `0.1.0-nexpatch.5`)
 
 **Worlds** (`server/index.mjs`, `shared/protocol.js`). One floor per world,
 for us one per organization (NexPatch, Kanzlei Musterfrau). Events carry
@@ -141,7 +141,13 @@ NexPatch's infra serves it at `/_floor/` on the hosts that turn it on (stacks/ed
   and side screens as their average colour; door signs only. 30 fps cap, pixel ratio at
   most 1.5 (1 on weak devices), paused out of view.
 - **Transparent** (D301): the hero stands on the host page's own background (and declares
-  no `color-scheme`, which would give the iframe an opaque backdrop).
+  no `color-scheme`, which would give the iframe an opaque backdrop). Opened on its own
+  (not in a frame) it stands on the theme's page colour (`.standalone`), so a dark office
+  never sits on a browser's white.
+- **Its night** has no point lights or bloom: more sky light and moon instead, so it reads
+  as a warm evening; nothing stands outside the building's walls (entrance canopy, steps and
+  plants go with the garden). The camera leans toward an office on a hand-over
+  (`focusTeam(id, 0.35)`) instead of zooming in, and two bubbles at once stack.
 - **Budget** (D297): `npm run check:hero` (`scripts/check-budget.mjs`, CI workflow `Hero`)
   fails above: loader 15 KB, poster 80 KB, script 250 KB gzip, office 400 KB gzip, 120 draw
   calls, 150k triangles, 8 textures, 10 shader programs (the sample story, both themes).

@@ -56,6 +56,9 @@ async function boot() {
   glassMat.side = FrontSide;
   TeamRoom.signOnly = true;
   const app = document.getElementById('hero')!;
+  // Opened on its own (not in a page's frame): it stands on the theme's own page colour, so a
+  // dark office never sits on the browser's white (hero.css).
+  if (window.parent === window) document.documentElement.classList.add('standalone');
   let theme = initialTheme();
   document.documentElement.dataset.theme = theme;
   // The installation's brand next to this page (infra renders /_floor/brand.json from [brand]).
@@ -127,7 +130,8 @@ async function boot() {
     if (!team || now - lastFocus < 9000 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     lastFocus = now;
     focusUntil = now + 7000;
-    world.focusTeam(team);
+    // A lean toward the office, not a zoom: the building stays in the picture.
+    world.focusTeam(team, 0.35);
   };
 
   const apply = (e: Effect) => {

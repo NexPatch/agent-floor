@@ -361,7 +361,8 @@ export class Building {
       k.add(floorGeo(3, DEPTH + 6, 1.1), this.floors.paving, x0 - 1.5, -0.17, 0, { cast: false });
       k.add(floorGeo(20, 3.3, 1.1), this.floors.paving, x0 - 13, -0.165, 0, { cast: false });
     }
-    for (let i = 0; i < 2; i++) k.add(G.box(1.0, 0.12, 3.0), this.floors.slab, x0 - 0.75 - i * 0.5, -0.06 - i * 0.12, 0);
+    // The steps outside the door belong to the street (not in the hero, plan 043).
+    if (Building.outdoors) for (let i = 0; i < 2; i++) k.add(G.box(1.0, 0.12, 3.0), this.floors.slab, x0 - 0.75 - i * 0.5, -0.06 - i * 0.12, 0);
     k.add(texturedBox(0.25, 0.35, DEPTH + 0.5, 3.3), this.floors.slab, x0 - 0.125, -0.175, 0);
     if (Building.outdoors) {
       for (const [x, z] of [[x0 - 6, -6], [x0 - 6, 6], [x0 - 13, -5.5], [x0 - 13, 5.5], [x0 - 4, Z0 - 4], [x0 - 4, Z1 + 4]] as [number, number][])
@@ -373,8 +374,10 @@ export class Building {
       bench(k, x0 - 7.5, -2.6, 0);
       bench(k, x0 - 7.5, 2.6, Math.PI);
     }
-    plantTall(k, x0 - 1.1, -2.2, 1);
-    plantTall(k, x0 - 1.1, 2.2, 1);
+    if (Building.outdoors) {
+      plantTall(k, x0 - 1.1, -2.2, 1);
+      plantTall(k, x0 - 1.1, 2.2, 1);
+    }
 
     k.add(floorGeo(LOBBY_WIDTH, DEPTH, 2.4), this.floors.terrazzo, lx, 0.006, 0, { cast: false });
 
@@ -399,7 +402,8 @@ export class Building {
     wk.add(G.box(T, WALL_H - 2.6, 3.2), this.westFade, wx, (2.6 + WALL_H) / 2, 0);
     wk.add(G.box(0.06, 2.5, 1.5), glassMat, wx, 1.25, -0.8, { cast: false });
     wk.add(G.box(0.06, 2.5, 1.5), glassMat, wx - 0.4, 1.25, 1.1, { ry: 0.6, cast: false });
-    wk.add(G.rbox(2.2, 0.12, 4.2, 0.03), this.westFrameFade, x0 - 1.1, 2.95, 0);
+    // The canopy over the entrance hangs over the street.
+    if (Building.outdoors) wk.add(G.rbox(2.2, 0.12, 4.2, 0.03), this.westFrameFade, x0 - 1.1, 2.95, 0);
 
     // Logo wall, reception, waiting area.
     wk.add(G.box(6.4, 2.2, 0.06), M.wood(), lx + 0.6, 1.65, Z0 + 0.04);
