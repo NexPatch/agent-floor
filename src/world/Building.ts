@@ -1,6 +1,6 @@
 import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Vector3, type Camera } from 'three';
 import { BRAND } from '../brand';
-import { disposeKit, Kit } from './kit';
+import { defineMaterial, disposeKit, Kit } from './kit';
 import { G } from './materials';
 import { damp } from './motion';
 import { PALETTES, hash, type ThemeName } from './palette';
@@ -82,6 +82,8 @@ interface Section {
  *   - the lobby and the street, built once
  */
 export class Building {
+  /** Lawn, street, trees and benches around the building; off in the hero (plan 043, D301). */
+  static outdoors = true;
   readonly root = new Group();
   private layout: BuildingLayout | null = null;
   private segments = new Map<number, Section>();
@@ -114,8 +116,22 @@ export class Building {
     rubber: new MeshStandardMaterial({ roughness: 1 }),
   };
 
-  /** Bring the shell in line with the plan. Returns true if anything was built. */
-  update(L: BuildingLayout) {
+  constructor() {
+    // Keys for the office built ahead of time (plan 043, D298): the hero resolves the shell's
+    // materials to this instance's, so fades, floors and the theme work as in the app.
+    defineMaterial('building:wall-fade', this.wallFade);
+    defineMaterial('building:frame-fade', this.frameFade);
+    defineMaterial('building:west-fade', this.westFade);
+    defineMaterial('building:west-frame-fade', this.westFrameFade);
+    for (const [name, m] of Object.entries(this.floors)) defineMaterial(`building:floor-${name}`, m);
+  }
+
+  /**
+   * Bring the shell in line with the plan. Returns true if anything was built.
+   * `shell: false` (the hero, whose shell comes built ahead of time) only places the
+   * wayfinding line and keeps the plan for lightSpots().
+   */
+  update(L: BuildingLayout, opts: { shell?: boolean } = {}) {
     this.layout = L;
     const t0 = performance.now();
     let built = 0;
@@ -128,6 +144,7 @@ export class Building {
     }
     this.wayLine.scale.set(Math.max(0.01, c.w - 0.6), 0.05, 1);
     this.wayLine.position.set(c.x + 0.3, 0.014, c.z - c.d / 2 + 0.45);
+    if (opts.shell === false) return false;
 
     if (!this.lobby) {
       this.lobby = this.buildLobby();
@@ -259,10 +276,12 @@ export class Building {
     const wingStart = L.x0 + LOBBY_WIDTH;
 
     if (w > 0.01) {
-      k.add(floorGeo(w, YARD, 2.2), this.floors.grass, cx, -0.2, Z0 - 3 - YARD / 2, { cast: false });
-      k.add(floorGeo(w, YARD, 2.2), this.floors.grass, cx, -0.2, Z1 + 3 + YARD / 2, { cast: false });
-      k.add(floorGeo(w, 3, 1.1), this.floors.paving, cx, -0.17, Z0 - 1.5, { cast: false });
-      k.add(floorGeo(w, 3, 1.1), this.floors.paving, cx, -0.17, Z1 + 1.5, { cast: false });
+      if (Building.outdoors) {
+        k.add(floorGeo(w, YARD, 2.2), this.floors.grass, cx, -0.2, Z0 - 3 - YARD / 2, { cast: false });
+        k.add(floorGeo(w, YARD, 2.2), this.floors.grass, cx, -0.2, Z1 + 3 + YARD / 2, { cast: false });
+        k.add(floorGeo(w, 3, 1.1), this.floors.paving, cx, -0.17, Z0 - 1.5, { cast: false });
+        k.add(floorGeo(w, 3, 1.1), this.floors.paving, cx, -0.17, Z1 + 1.5, { cast: false });
+      }
       k.add(texturedBox(w, 0.35, DEPTH + 0.5, 3.3), this.floors.slab, cx, -0.175, 0);
 
       // Corridor floor and lights (east of the lobby only).
@@ -280,26 +299,28 @@ export class Building {
       this.windowRun(tk, a, b);
 
       // Garden on a fixed grid so neighbouring segments line up.
-      for (let x = Math.ceil((a - L.x0 - 1.6) / 6.6) * 6.6 + L.x0 + 1.6; x < b; x += 6.6) {
+      if (Building.outdoors) for (let x = Math.ceil((a - L.x0 - 1.6) / 6.6) * 6.6 + L.x0 + 1.6; x < b; x += 6.6) {
         tree(k, x + (rand() - 0.5), Z0 - 5 - rand(), 0.85 + rand() * 0.5);
         tree(k, x + 2.2 + (rand() - 0.5), Z1 + 6 + rand(), 0.85 + rand() * 0.5);
       }
-      for (let x = Math.ceil((a - L.x0 - 1.1) / 2.2) * 2.2 + L.x0 + 1.1; x < b; x += 2.2) {
+      if (Building.outdoors) for (let x = Math.ceil((a - L.x0 - 1.1) / 2.2) * 2.2 + L.x0 + 1.1; x < b; x += 2.2) {
         bush(k, x, Z0 - 1.4, 0.7 + rand() * 0.4);
         if (rand() > 0.4) bush(k, x + 0.6, Z1 + 1.5, 0.6 + rand() * 0.4);
       }
-      if (!isCap) lampPost(k, cx, Z1 + 3);
+      if (!isCap && Building.outdoors) lampPost(k, cx, Z1 + 3);
     }
 
     if (isCap) {
       // East end: low wall, paving, trees, a bench.
       k.add(G.box(T, LOW, DEPTH + T), M.wall(), b + T / 2, LOW / 2, 0);
       k.add(G.box(T + 0.06, 0.05, DEPTH + T), M.woodDark(), b + T / 2, LOW + 0.025, 0, { cast: false });
-      k.add(floorGeo(3, DEPTH + 6, 1.1), this.floors.paving, b + 1.5, -0.17, 0, { cast: false });
-      k.add(floorGeo(YARD, DEPTH + 6 + YARD * 2, 2.2), this.floors.grass, b + 3 + YARD / 2, -0.2, 0, { cast: false });
       k.add(texturedBox(0.25, 0.35, DEPTH + 0.5, 3.3), this.floors.slab, b + 0.125, -0.175, 0);
-      for (let z = Z0 + 2; z <= Z1 - 2; z += 6) tree(k, b + 5.5 + rand(), z + rand(), 0.9 + rand() * 0.4);
-      bench(k, b + 2.6, 0, -Math.PI / 2);
+      if (Building.outdoors) {
+        k.add(floorGeo(3, DEPTH + 6, 1.1), this.floors.paving, b + 1.5, -0.17, 0, { cast: false });
+        k.add(floorGeo(YARD, DEPTH + 6 + YARD * 2, 2.2), this.floors.grass, b + 3 + YARD / 2, -0.2, 0, { cast: false });
+        for (let z = Z0 + 2; z <= Z1 - 2; z += 6) tree(k, b + 5.5 + rand(), z + rand(), 0.9 + rand() * 0.4);
+        bench(k, b + 2.6, 0, -Math.PI / 2);
+      }
     }
 
     return this.add({ key, group: k.build(), tall: tk.build() });
@@ -335,19 +356,23 @@ export class Building {
     const lx = x0 + LOBBY_WIDTH / 2;
 
     // Street: lawn and plaza west of the building, a path to the door, steps.
-    k.add(floorGeo(YARD + 6, DEPTH + 6 + YARD * 2, 2.2), this.floors.grass, x0 - 3 - YARD / 2, -0.2, 0, { cast: false });
-    k.add(floorGeo(3, DEPTH + 6, 1.1), this.floors.paving, x0 - 1.5, -0.17, 0, { cast: false });
-    k.add(floorGeo(20, 3.3, 1.1), this.floors.paving, x0 - 13, -0.165, 0, { cast: false });
+    if (Building.outdoors) {
+      k.add(floorGeo(YARD + 6, DEPTH + 6 + YARD * 2, 2.2), this.floors.grass, x0 - 3 - YARD / 2, -0.2, 0, { cast: false });
+      k.add(floorGeo(3, DEPTH + 6, 1.1), this.floors.paving, x0 - 1.5, -0.17, 0, { cast: false });
+      k.add(floorGeo(20, 3.3, 1.1), this.floors.paving, x0 - 13, -0.165, 0, { cast: false });
+    }
     for (let i = 0; i < 2; i++) k.add(G.box(1.0, 0.12, 3.0), this.floors.slab, x0 - 0.75 - i * 0.5, -0.06 - i * 0.12, 0);
     k.add(texturedBox(0.25, 0.35, DEPTH + 0.5, 3.3), this.floors.slab, x0 - 0.125, -0.175, 0);
-    for (const [x, z] of [[x0 - 6, -6], [x0 - 6, 6], [x0 - 13, -5.5], [x0 - 13, 5.5], [x0 - 4, Z0 - 4], [x0 - 4, Z1 + 4]] as [number, number][])
-      tree(k, x + rand() - 0.5, z + rand() - 0.5, 0.9 + rand() * 0.4);
-    for (const z of [-2.6, 2.6]) {
-      lampPost(k, x0 - 4, z);
-      lampPost(k, x0 - 11, z);
+    if (Building.outdoors) {
+      for (const [x, z] of [[x0 - 6, -6], [x0 - 6, 6], [x0 - 13, -5.5], [x0 - 13, 5.5], [x0 - 4, Z0 - 4], [x0 - 4, Z1 + 4]] as [number, number][])
+        tree(k, x + rand() - 0.5, z + rand() - 0.5, 0.9 + rand() * 0.4);
+      for (const z of [-2.6, 2.6]) {
+        lampPost(k, x0 - 4, z);
+        lampPost(k, x0 - 11, z);
+      }
+      bench(k, x0 - 7.5, -2.6, 0);
+      bench(k, x0 - 7.5, 2.6, Math.PI);
     }
-    bench(k, x0 - 7.5, -2.6, 0);
-    bench(k, x0 - 7.5, 2.6, Math.PI);
     plantTall(k, x0 - 1.1, -2.2, 1);
     plantTall(k, x0 - 1.1, 2.2, 1);
 

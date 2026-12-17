@@ -1,0 +1,88 @@
+/* The hero (NexPatch plan 043): a transparent page (D301), the canvas, and speech in the brand
+   kit's type and glass. Every value from --np-* tokens (D300); no colour values here
+   (scripts/lint-colours.mjs). */
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: var(--np-fg);
+  font: 400 14px/1.4 var(--np-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* No color-scheme here: an iframe whose scheme differs from its page's gets an opaque
+   backdrop, and the hero must stay transparent (D301). */
+
+#hero {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+
+.ready #hero {
+  opacity: 1;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+}
+
+.stage canvas {
+  display: block;
+  /* The page around the hero scrolls; the hero takes no input. */
+  pointer-events: none;
+}
+
+.bubbles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 240px;
+  padding: 7px 10px 8px;
+  border: 1px solid var(--np-glass-border);
+  border-radius: var(--np-radius);
+  background: var(--np-glass);
+  -webkit-backdrop-filter: blur(var(--np-glass-blur));
+  backdrop-filter: blur(var(--np-glass-blur));
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  opacity: 1;
+  transition: opacity 400ms ease;
+  will-change: transform;
+}
+
+.bubble.out {
+  opacity: 0;
+}
+
+.bubble .who {
+  color: var(--np-state-working);
+  font: 500 10px/1.2 var(--np-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bubble .said {
+  color: var(--np-fg);
+  font: 400 12.5px/1.35 var(--np-font);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hero,
+  .bubble {
+    transition: none;
+  }
+}

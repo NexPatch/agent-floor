@@ -10,7 +10,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const scope = ['src/styles.css', 'src/main.ts', 'src/ui', 'src/hero', 'src/embed', 'hero.html', 'index.html'];
+const scope = ['src/styles.css', 'src/main.ts', 'src/ui', 'src/hero', 'src/embed', 'hero/index.html', 'index.html'];
 const literal = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*[\d.]/gi;
 const allowed = /theme-color/; // <meta name="theme-color"> needs a literal; brand.ts sets it at run time.
 

@@ -29,6 +29,20 @@ const planeGeo = (() => {
   return g;
 })();
 const planeMat = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, side: DoubleSide, emissive: '#ffffff', emissiveIntensity: 0.25 });
+/**
+ * The hero's plane (plan 043, D297): both faces in the geometry and a one-sided material,
+ * so it shares the office's shader instead of compiling its own.
+ */
+const planeGeoBothFaces = (() => {
+  const g = planeGeo.clone();
+  const p = g.getAttribute('position').array as Float32Array;
+  const back: number[] = [];
+  for (let i = 0; i < p.length; i += 9) back.push(p[i], p[i + 1], p[i + 2], p[i + 6], p[i + 7], p[i + 8], p[i + 3], p[i + 4], p[i + 5]);
+  g.setAttribute('position', new Float32BufferAttribute([...p, ...back], 3));
+  g.computeVertexNormals();
+  return g;
+})();
+const planeMatLean = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.25 });
 const rippleGeo = new RingGeometry(0.5, 0.56, 48);
 
 const SEGMENTS = 48;
@@ -53,6 +67,8 @@ interface Ripple {
 
 /** Flies paper planes between agents along arcs, with a fading trail. */
 export class Courier {
+  /** The hero: planes only, no trail lines or landing ripples (fewer shaders, D297). */
+  static lean = false;
   readonly root = new Group();
   private flights: Flight[] = [];
   private ripples: Ripple[] = [];
@@ -68,11 +84,12 @@ export class Courier {
     trailGeo.setDrawRange(0, 0);
     const trailMat = new LineBasicMaterial({ color, transparent: true, opacity: 0.85, toneMapped: false });
     const trail = new Line(trailGeo, trailMat);
-    const plane = new Mesh(planeGeo, planeMat);
+    const plane = Courier.lean ? new Mesh(planeGeoBothFaces, planeMatLean) : new Mesh(planeGeo, planeMat);
     plane.scale.setScalar(1.6);
     plane.castShadow = true;
     plane.position.copy(from);
-    this.root.add(trail, plane);
+    if (Courier.lean) this.root.add(plane);
+    else this.root.add(trail, plane);
 
     this.flights.push({
       curve,
@@ -89,6 +106,7 @@ export class Courier {
   }
 
   ripple(at: Vector3, color: string) {
+    if (Courier.lean) return;
     const mat = new MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false });
     const mesh = new Mesh(rippleGeo, mat);
     mesh.rotation.x = -Math.PI / 2;

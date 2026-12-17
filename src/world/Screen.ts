@@ -5,6 +5,7 @@ import { BRAND, drawMark } from '../brand';
 import { t } from '../i18n';
 import { DISPLAY_FONT, fit, makeCanvas, MONO_FONT, roundRect, UI_FONT, wrap } from './text';
 import { REC } from './quality';
+import { defineMaterial, materialFactory } from './kit';
 
 const RES = REC ? 2 : 1;
 
@@ -167,6 +168,8 @@ export class Screen {
 // Second screens show something static: docs, a terminal, a PR, a chart.
 const sideCache: MeshBasicMaterial[] = [];
 
+materialFactory('screen:side:', (rest) => sideScreenMaterial(Number(rest)));
+
 export function sideScreenMaterial(i: number) {
   const k = i % 4;
   if (sideCache[k]) return sideCache[k];
@@ -221,6 +224,6 @@ export function sideScreenMaterial(i: number) {
     ctx.stroke();
   }
   texture.needsUpdate = true;
-  sideCache[k] = new MeshBasicMaterial({ map: texture, toneMapped: false });
+  sideCache[k] = defineMaterial(`screen:side:${k}`, new MeshBasicMaterial({ map: texture, toneMapped: false }));
   return sideCache[k];
 }

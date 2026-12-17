@@ -1,6 +1,6 @@
 {
   "name": "agent-floor",
-  "version": "0.1.0-nexpatch.3",
+  "version": "0.1.0-nexpatch.4",
   "description": "A live 3D office for your coding agents. See every agent at its desk, what it is doing, and who it is talking to. Works with Claude Code, Codex, Cursor, or anything that can send an HTTP request.",
   "type": "module",
   "license": "MIT",
@@ -38,12 +38,22 @@
     "test": "node --test test/*.test.mjs",
     "prepublishOnly": "npm run build && npm test",
     "brand:fallback": "node scripts/brand-fallback.mjs",
-    "lint": "node scripts/lint-colours.mjs && node scripts/brand-fallback.mjs --check"
+    "lint": "node scripts/lint-colours.mjs && node scripts/brand-fallback.mjs --check",
+    "build:hero": "tsc --noEmit && vite build -c vite.hero.config.ts",
+    "bake": "node scripts/bake-office.mjs",
+    "check:hero": "node scripts/check-budget.mjs",
+    "story:demo": "node scripts/demo-story.mjs",
+    "poster": "node scripts/poster.mjs"
   },
   "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
     "@phosphor-icons/core": "^2.1.1",
     "@types/node": "^26.6.5",
     "@types/three": "^0.186.0",
+    "meshoptimizer": "1.3.0",
+    "playwright-core": "1.63.0",
     "three": "^0.186.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.4"
