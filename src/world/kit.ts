@@ -25,6 +25,56 @@ export interface PlaceOpts {
  */
 export const bakedMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
 
+// ---------------------------------------------------------------- material keys (plan 043, D298)
+//
+// The hero loads its office built ahead of time as geometry only (office/*.glb); each mesh
+// names its material by key, and the page resolves the key with the same factories the app
+// uses, so the theme and the installation's brand still apply at run time. Every material
+// that can end up in the office therefore has a key: shared ones are defined once, factories
+// (clay colours, posters, a room's carpet) are found by prefix.
+
+const byKey = new Map<string, Material>();
+const factories: [prefix: string, make: (rest: string) => Material | null][] = [];
+
+/** Give a material its key and make it resolvable. Returns the material. */
+export function defineMaterial<T extends Material>(key: string, m: T): T {
+  m.userData.key = key;
+  byKey.set(key, m);
+  return m;
+}
+
+/** Resolve keys `<prefix>…` with `make(rest)` (for materials made from parameters). */
+export function materialFactory(prefix: string, make: (rest: string) => Material | null) {
+  factories.push([prefix, make]);
+}
+
+export function materialKey(m: Material): string {
+  const k = m.userData.key;
+  if (typeof k !== 'string' || !k) throw new Error(`material without a key (${m.type} ${m.name || m.uuid})`);
+  return k;
+}
+
+export function resolveMaterial(key: string): Material | null {
+  const m = byKey.get(key);
+  if (m) return m;
+  for (const [prefix, make] of factories) if (key.startsWith(prefix)) return make(key.slice(prefix.length));
+  return null;
+}
+
+defineMaterial('baked', bakedMat);
+/** Plain colours of instanced pieces: the colour per instance, not per vertex (office bake). */
+export const bakedInstancedMat = defineMaterial('baked-instanced', new MeshStandardMaterial({ roughness: 0.82, metalness: 0 }));
+
+/** One placed piece of a Kit, kept for the office bake (Kit.collect). */
+export interface BakePiece {
+  geometry: BufferGeometry;
+  material: Material;
+  matrix: Matrix4;
+  cast: boolean;
+  /** The group whose world matrix the piece's matrix is relative to. */
+  group: Group;
+}
+
 const tmpQ = new Quaternion();
 const tmpE = new Euler();
 const tmpS = new Vector3();
@@ -40,6 +90,8 @@ const TINY = 0.09;
  * textured or themed material. A furnished room becomes a handful of draw calls.
  */
 export class Kit {
+  /** While true, every build() keeps its pieces for the office bake (scripts/bake-office.mjs). */
+  static collect: BakePiece[] | null = null;
   private pieces: Piece[] = [];
   private stack: Matrix4[] = [new Matrix4()];
 
@@ -108,12 +160,14 @@ export class Kit {
       merged.computeBoundingSphere();
       merged.computeBoundingBox();
       const mesh = new Mesh(merged, b.material);
+      if (typeof b.material.userData.key === 'string') mesh.userData.mat = b.material.userData.key;
       mesh.castShadow = b.cast;
       mesh.receiveShadow = true;
       mesh.userData.kit = true;
       if (b.material.transparent) mesh.renderOrder = 2;
       group.add(mesh);
     }
+    if (Kit.collect) for (const p of this.pieces) Kit.collect.push({ ...p, group });
     this.pieces = [];
     return group;
   }

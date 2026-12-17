@@ -1,0 +1,26 @@
+name: Hero
+
+# The hero (NexPatch plan 043): build it and hold its budget (D297). Draw calls, triangles,
+# textures and shader programs come out the same without a GPU, so the check runs on
+# GitHub's runners with their Chrome.
+on:
+  pull_request:
+  push:
+    branches: [nexpatch/main]
+
+jobs:
+  budget:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run build:hero
+      - run: npm run check:hero
+        env:
+          CHROME_PATH: /usr/bin/google-chrome

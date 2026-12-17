@@ -5,5 +5,15 @@
  */
 export const REC = typeof location !== 'undefined' && new URLSearchParams(location.search).has('rec');
 
-/** Geometry tessellation multiplier. */
-export const DETAIL = REC ? 2 : 1;
+/** Geometry tessellation multiplier: 2 for recordings, 0.5 for the hero (plan 043, D297). */
+export let DETAIL = REC ? 2 : 1;
+
+/** Set before any geometry is made (the hero and its office bake). */
+export function setDetail(k: number) {
+  DETAIL = k;
+}
+
+/** Segments for a curve: `n` at full detail, never fewer than `min`. */
+export function seg(n: number, min = 1) {
+  return Math.max(min, Math.round(n * DETAIL));
+}

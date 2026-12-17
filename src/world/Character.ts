@@ -61,6 +61,7 @@ function badge(kind: 'waiting' | 'error' | 'done' | 'thinking') {
 }
 
 const ringGeo = new RingGeometry(0.42, 0.56, 32);
+export const RING_GEOMETRY = ringGeo;
 const selectGeo = new TorusGeometry(0.66, 0.035, 6, 48);
 const glassesGeo = new TorusGeometry(0.055, 0.012, 5, 14);
 const headbandGeo = new TorusGeometry(0.27, 0.018, 6, 20, Math.PI);
@@ -92,6 +93,22 @@ export class Character {
   private badgeKind: string | null = null;
   private badgeScale = new Spring(0, { response: 0.35, damping: 0.62 });
   private statusRing: Mesh;
+  /**
+   * The status ring for the hero's crowd (world/crowd.ts): where it lies (an anchor in the
+   * scene), whether it shows and its colour. The ring mesh itself is not in the scene there.
+   */
+  get ring() {
+    return { anchor: this.ringAnchor ?? this.statusRing, shown: this.statusRing.visible, color: this.statusMat.color };
+  }
+  private ringAnchor: Object3D | null = null;
+  /** Floating attention badges; off in the hero, where the ring and the screen show state. */
+  static badges = true;
+  /**
+   * The hero (plan 043, D297): nobody selects or picks anyone, so no selection ring, badge or
+   * hit box in the scene, and the status ring only as an anchor: shaders the hero would
+   * compile for nothing.
+   */
+  static lean = false;
   private statusMat: MeshBasicMaterial;
   private selectRing: Mesh;
   private selectScale = new Spring(0, { response: 0.3, damping: 0.7 });
@@ -195,26 +212,31 @@ export class Character {
     this.statusRing = new Mesh(ringGeo, this.statusMat);
     this.statusRing.rotation.x = -Math.PI / 2;
     this.statusRing.position.y = 0.075;
-    this.root.add(this.statusRing);
+    if (Character.lean) {
+      this.ringAnchor = new Object3D();
+      this.ringAnchor.rotation.x = -Math.PI / 2;
+      this.ringAnchor.position.y = 0.075;
+      this.root.add(this.ringAnchor);
+    } else this.root.add(this.statusRing);
 
     this.selectRing = new Mesh(selectGeo, new MeshBasicMaterial({ color: BRAND.accent, toneMapped: false }));
     this.selectRing.rotation.x = -Math.PI / 2;
     this.selectRing.position.y = 0.08;
     this.selectRing.scale.setScalar(0.001);
     this.selectRing.visible = false;
-    this.root.add(this.selectRing);
+    if (!Character.lean) this.root.add(this.selectRing);
 
     this.badge.position.y = 1.85;
     this.badge.scale.setScalar(0.001);
     this.badge.visible = false;
     this.badge.renderOrder = 10;
-    this.root.add(this.badge);
+    if (!Character.lean) this.root.add(this.badge);
 
     // An invisible hit box for picking, so hover tests one box, not every triangle.
     this.hitbox = new Mesh(hitGeo, hitMat);
     this.hitbox.position.y = 0.85;
     this.hitbox.layers.set(PICK_LAYER);
-    this.root.add(this.hitbox);
+    if (!Character.lean) this.root.add(this.hitbox);
 
     this.root.traverse((o) => {
       o.userData.agentId = agent.id;
@@ -519,7 +541,7 @@ export class Character {
     this.badgeScale.update(dt);
     const bs = Math.max(0.001, this.badgeScale.value);
     this.badge.scale.setScalar(bs);
-    this.badge.visible = bs > 0.01;
+    this.badge.visible = Character.badges && bs > 0.01;
     const lift = (1 - s) * 0.14 + hop;
     // With a picture above the head, the status badge floats above the picture.
     this.badge.position.y = 2.02 + lift + (this.avatar ? 0.4 : 0) + Math.sin(t * 3 + this.phase) * 0.04 * k;

@@ -1,7 +1,7 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
 import { PICK_LAYER } from './Character';
 import type { Agent, Team } from '../../shared/protocol';
-import { disposeKit, Kit } from './kit';
+import { defineMaterial, disposeKit, Kit } from './kit';
 import { G } from './materials';
 import { hash, statusColors, teamAccent, teamColor, type ThemeName } from './palette';
 import { t } from '../i18n';
@@ -42,6 +42,13 @@ const hitMat = new MeshBasicMaterial({ visible: false });
  * the Building. Desks and characters are added to `floor` by the World.
  */
 export class TeamRoom {
+  /** True in the hero: the furniture is part of the office model (office/*.glb). */
+  static builtDecor = false;
+  /**
+   * The hero shows the door sign only: the floor decal and the whiteboard are not readable
+   * at a hero's size and would cost a texture each (D297).
+   */
+  static signOnly = false;
   readonly root = new Group();
   readonly id: string;
   /** Room-local container for desks and characters. */
@@ -66,11 +73,13 @@ export class TeamRoom {
   constructor(team: Team, theme: ThemeName) {
     this.id = team.id;
     this.hue = team.hue;
-    this.carpetMat = new MeshStandardMaterial({ map: carpetTiles(), roughness: 1 });
-    this.rugMat = new MeshStandardMaterial({ roughness: 1 });
-    this.signMat = new MeshBasicMaterial({ map: this.signTex.texture, transparent: true });
-    this.decalMat = new MeshBasicMaterial({ map: this.decalTex.texture, transparent: true, depthWrite: false, opacity: 0.9 });
-    this.boardMat = new MeshStandardMaterial({ map: this.boardTex.texture, roughness: 0.5 });
+    // Keyed by team (plan 043, D298): the hero's office built ahead of time names them.
+    this.carpetMat = defineMaterial(`room:${team.id}:carpet`, new MeshStandardMaterial({ map: carpetTiles(), roughness: 1 }));
+    this.rugMat = defineMaterial(`room:${team.id}:rug`, new MeshStandardMaterial({ roughness: 1 }));
+    // The hero's signs share the corridor line's shader (not tone-mapped, D297).
+    this.signMat = defineMaterial(`room:${team.id}:sign`, new MeshBasicMaterial({ map: this.signTex.texture, transparent: true, toneMapped: !TeamRoom.signOnly }));
+    this.decalMat = defineMaterial(`room:${team.id}:decal`, new MeshBasicMaterial({ map: this.decalTex.texture, transparent: true, depthWrite: false, opacity: 0.9 }));
+    this.boardMat = defineMaterial(`room:${team.id}:board`, new MeshStandardMaterial({ map: this.boardTex.texture, roughness: 0.5 }));
     this.root.add(this.dynamic, this.floor);
     this.root.userData.teamId = team.id;
     this.setTheme(theme);
@@ -131,7 +140,7 @@ export class TeamRoom {
     board.position.set(bx, 1.35, bz);
     board.rotation.y = boardYaw;
     board.translateZ(0.028);
-    this.dynamic.add(board);
+    if (!TeamRoom.signOnly) this.dynamic.add(board);
 
     // Left side: bookshelf against the partition, file cabinet, reading nook.
     const leftEdge = -w / 2;
@@ -190,17 +199,22 @@ export class TeamRoom {
     const hit = new Mesh(new BoxGeometry(w, 0.1, d), hitMat);
     hit.position.y = 0.05;
     hit.layers.set(PICK_LAYER);
-    this.dynamic.add(hit);
+    // The hero picks nobody: no hit slab (its material would still be compiled).
+    if (!TeamRoom.signOnly) this.dynamic.add(hit);
 
     const decal = new Mesh(new PlaneGeometry(3.2, 0.8), this.decalMat);
     decal.rotation.order = 'YXZ';
     decal.rotation.set(-Math.PI / 2, -r.yaw, 0);
     decal.position.set(r.doorX - 1.9 > -w / 2 ? r.doorX - 1.9 : 0, 0.02, front + CORRIDOR * 0.28);
     decal.renderOrder = 1;
-    this.dynamic.add(outer, inner, decal);
+    if (TeamRoom.signOnly) this.dynamic.add(outer);
+    else this.dynamic.add(outer, inner, decal);
 
-    this.decor = k.build();
-    this.root.add(this.decor);
+    // The hero's furniture comes built ahead of time (plan 043, D298): skip the merge.
+    if (!TeamRoom.builtDecor) {
+      this.decor = k.build();
+      this.root.add(this.decor);
+    }
     this.root.traverse((o) => {
       if (o !== this.floor && !isUnder(o, this.floor)) o.userData.teamId = this.id;
     });

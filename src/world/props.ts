@@ -2,6 +2,7 @@ import { BoxGeometry, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, Plane
 import { Kit } from './kit';
 import { BRAND } from '../brand';
 import { clay, G, themedMat } from './materials';
+import { defineMaterial } from './kit';
 import { clockMaterial, posterMaterial } from './textures';
 
 // The furniture catalogue. Every prop is described into a Kit in its own local
@@ -41,7 +42,7 @@ export const NOTE_COLORS = ['#ffe680', '#ffb3c1', '#a8e0ff', '#b9f2a1', '#ffd1a1
 const BOOKS = ['#3d5a80', '#e07a5f', '#f2cc8f', '#81b29a', '#6d597a', '#e9ecf1', '#264653', '#b56576', '#2a9d8f'];
 
 /** Glass for partitions, doors and windows. */
-export const glassMat = new MeshStandardMaterial({
+export const glassMat = defineMaterial('props:glass', new MeshStandardMaterial({
   color: '#cfe6f2',
   roughness: 0.08,
   metalness: 0.1,
@@ -49,14 +50,14 @@ export const glassMat = new MeshStandardMaterial({
   opacity: 0.2,
   depthWrite: false,
   side: DoubleSide,
-});
+}));
 
 /** Bulbs glow above 1.0 at night so only they catch the bloom. */
-export const bulbMat = new MeshBasicMaterial({ color: '#fff1d6', toneMapped: false });
-const ledGreen = new MeshBasicMaterial({ color: '#4ade80', toneMapped: false });
-const ledBlue = new MeshBasicMaterial({ color: '#60a5fa', toneMapped: false });
-const ledAmber = new MeshBasicMaterial({ color: '#fbbf24', toneMapped: false });
-const vendGlow = new MeshBasicMaterial({ color: '#dff3ff', toneMapped: false });
+export const bulbMat = defineMaterial('props:bulb', new MeshBasicMaterial({ color: '#fff1d6', toneMapped: false }));
+const ledGreen = defineMaterial('props:led-green', new MeshBasicMaterial({ color: '#4ade80', toneMapped: false }));
+const ledBlue = defineMaterial('props:led-blue', new MeshBasicMaterial({ color: '#60a5fa', toneMapped: false }));
+const ledAmber = defineMaterial('props:led-amber', new MeshBasicMaterial({ color: '#fbbf24', toneMapped: false }));
+const vendGlow = defineMaterial('props:vend-glow', new MeshBasicMaterial({ color: '#dff3ff', toneMapped: false }));
 
 export function setNightGlow(night: boolean) {
   bulbMat.color.set(night ? '#ffe2b0' : '#f1eadc');

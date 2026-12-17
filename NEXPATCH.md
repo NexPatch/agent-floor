@@ -12,7 +12,7 @@ This is NexPatch's fork of [develop212/agent-floor](https://github.com/develop21
 - Our changes arrive on `nexpatch/*` branches through pull requests into
   `nexpatch/main`. The image is built from a reviewed commit of `nexpatch/main`.
 
-## What we changed (package version `0.1.0-nexpatch.3`)
+## What we changed (package version `0.1.0-nexpatch.4`)
 
 **Worlds** (`server/index.mjs`, `shared/protocol.js`). One floor per world,
 for us one per organization (NexPatch, Kanzlei Musterfrau). Events carry
@@ -102,11 +102,62 @@ slow or 600 fast frames and come at most every four seconds; the container size 
 on resize, not every frame; `PCFSoftShadowMap` (gone in three.js r18x) is `PCFShadowMap`;
 a desk's chair fabric no longer gets an undefined colour (`>>>`, not `>>`).
 
+**The hero** (NexPatch plan 043, D293–D301). A second build, `npm run build:hero` →
+`dist-hero/`, for a website's hero: the world, an automatic camera (everyone in view, a
+slow sway, a look at the office where work is handed over; still with reduced motion) and
+the agents' speech. No toolbar, menus, sheets or bug button, no live stream, no free camera.
+NexPatch's infra serves it at `/_floor/` on the hosts that turn it on (stacks/edge).
+
+- **Embedding** (D295): `<script type="module" src="https://<host>/_floor/loader.js">` and
+  `<nexpatch-floor story="showroom" lang="de">` (`src/embed/loader.ts`, under 5 KB). The tag
+  reserves its box, shows `posters/<story>-<theme>.webp` at once, and loads the hero in an
+  iframe only when the box is in view and the browser is idle; without WebGL2, with reduced
+  motion, Save-Data or a weak device it keeps the poster. It pauses the scene out of view,
+  follows the page's theme (`class`/`data-theme`, else the system), and fires
+  `floor-ready`, `floor-beat` (`{ from, to, text }`) and `floor-loop`. Messages between the
+  two: `src/hero/messages.ts`.
+- **Stories** (D294, `src/hero/story.ts`): a JSON timeline of floor events, recorded from a
+  replay world (`scripts/record-story.mjs --world <org>-replay`, which refuses any other
+  world), read by a person before it is published, kept in the installation's repository
+  (served at `/_floor/stories/<name>.json`). Without one the hero plays
+  `stories/demo.json` (`scripts/demo-story.mjs`: the synthetic demo, made-up agents).
+- **The office built ahead of time** (D298): `scripts/bake-office.mjs` lays out each of
+  the generic offices in `src/hero/roster.ts` (`4`, `8`, `4-4`, `8-4`, `8-8`, `4-4-4`,
+  `8-4-4`: a pod of four or eight desks per team, with a lead desk) with the app's own
+  code in a headless browser (`hero/bake.html`) and writes `hero/public/office/<name>.glb`
+  (geometry only, merged by material across the building, pieces that repeat often as
+  instances, meshopt-compressed and quantised; every mesh names its material by key),
+  `<name>-shadow.webp` (the building's shadows, rendered once from above) and
+  `<name>.json`. A story takes the smallest office it fits; its teams and people are mapped
+  onto the slots (`SlotMap`), so the layout is the baked one. Materials are resolved at
+  load by key with the app's own factories (`world/kit.ts` `defineMaterial`,
+  `materialFactory`), so the theme and the installation's tokens apply; the brand colours
+  are placeholders while baking (`world/sentinel.ts`) and become the installation's at load.
+  Re-bake (`npm run bake`) when the world's code changes the office, and commit the files.
+- **Light** (D297, D298): no shadow map, post-processing, sky, fog, garden or night point
+  lights; half the curve segments (`HERO_DETAIL`); people as one `BatchedMesh` and their
+  rings as one instanced mesh (`world/crowd.ts`); desks baked, the working agents' screens
+  one instanced mesh in their state's colour; soft blob shadows; floor patterns, posters
+  and side screens as their average colour; door signs only. 30 fps cap, pixel ratio at
+  most 1.5 (1 on weak devices), paused out of view.
+- **Transparent** (D301): the hero stands on the host page's own background (and declares
+  no `color-scheme`, which would give the iframe an opaque backdrop).
+- **Budget** (D297): `npm run check:hero` (`scripts/check-budget.mjs`, CI workflow `Hero`)
+  fails above: loader 15 KB, poster 80 KB, script 250 KB gzip, office 400 KB gzip, 120 draw
+  calls, 150k triangles, 8 textures, 10 shader programs (the sample story, both themes).
+- **Posters** (D295): `scripts/poster.mjs --story <file> --out <dir> [--kit <brand kit>]`
+  renders `<story>-light.webp` and `<story>-dark.webp` with everyone at their desk, in the
+  installation's brand.
+- **Brand**: `/_floor/brand.json` next to the hero names the host's brand kit at `/_brand/`
+  (same keys as the app's `brand.json`).
+
 ## Security notes
 
 - Still no authentication of its own. In our stack a Traefik forwardAuth gate
   lets only `GET`/`HEAD` in from outside; `POST` (events, reset, avatars) comes
   only from the bridge on the stack's internal network.
+- The hero is static: no server of its own, no stream, no `POST`, no cookies; its HTML
+  is served with a CSP whose `frame-ancestors` lists the sites that may embed it (infra).
 - All new state is in memory and bounded (worlds, pictures, picture size); no
   new dependencies, no outbound calls, nothing from a CDN.
 - `POST /avatars` requires an image content type, which (like JSON for

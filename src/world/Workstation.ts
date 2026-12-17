@@ -1,7 +1,7 @@
 import { AdditiveBlending, Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import type { Agent } from '../../shared/protocol';
 import { clay, G } from './materials';
-import { Kit } from './kit';
+import { defineMaterial, Kit } from './kit';
 import { NOTE_COLORS, plantSmall, rand, reseed } from './props';
 import { posterMaterial } from './textures';
 import { hash } from './palette';
@@ -16,7 +16,7 @@ const DESK_H = 0.74;
 const DESK_OFFSET = 0.8; // desk centre distance in front of the seat
 
 const screenGeo = new PlaneGeometry(0.6, 0.375);
-const lampBulbMat = new MeshBasicMaterial({ color: '#ffe2b0', toneMapped: false });
+const lampBulbMat = defineMaterial('desk:bulb', new MeshBasicMaterial({ color: '#ffe2b0', toneMapped: false }));
 
 // A warm pool of light on the desk, faked with an additive radial gradient so
 // the night shift glows without a real light per desk.
@@ -28,7 +28,7 @@ const poolMat = (() => {
   g.addColorStop(1, 'rgba(255,200,130,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
-  return new MeshBasicMaterial({ map: texture, transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0 });
+  return defineMaterial('desk:pool', new MeshBasicMaterial({ map: texture, transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0 }));
 })();
 
 /** Theme hook: lamps on for the night shift, off in daylight. */
@@ -47,6 +47,16 @@ export function setDeskLamps(intensity: number) {
   if (night) lampBulbMat.color.multiplyScalar(3.2);
   screenBoost = night ? 1.5 : 1;
   for (const m of screenMats) m.color.setScalar(screenBoost);
+}
+
+/**
+ * Where a desk's main monitor glows, in the desk's own frame (its seat): the hero draws all
+ * screens as one instanced mesh over desks built ahead of time (plan 043, D298).
+ */
+export function screenSpot(agentId: string) {
+  const h = hash(agentId);
+  const dual = h % 5 < 2;
+  return { x: dual ? -0.2 : 0, y: DESK_H + 0.025 + 0.37, z: -DESK_OFFSET - 0.18 + 0.019, w: 0.6, h: 0.375 };
 }
 
 /**

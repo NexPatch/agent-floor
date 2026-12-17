@@ -24,6 +24,9 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
   Object3D,
+  InstancedMesh,
+  MeshBasicMaterial,
+  Color,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -31,7 +34,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { Agent, Effect, WorldState } from '../../shared/protocol';
-import { Character, findAgentId, PICK_LAYER } from './Character';
+import { Character, findAgentId, PICK_LAYER, RING_GEOMETRY } from './Character';
+import { Crowd } from './crowd';
 import { Courier } from './Courier';
 import { computeLayout, SeatBook, type BuildingLayout, type RoomLayout } from './layout';
 import { Building } from './Building';
@@ -40,14 +44,16 @@ import { applyThemeToMaterials } from './materials';
 import { prefersReducedMotion } from './motion';
 import { avatarUrl } from '../core/server';
 import { REC } from './quality';
-import { PALETTES, refreshPalette, teamAccent, type ThemeName } from './palette';
+import { PALETTES, refreshPalette, STATUS_COLORS, teamAccent, type ThemeName } from './palette';
 import { BRAND } from '../brand';
 import { TeamRoom } from './TeamRoom';
-import { setDeskLamps, Workstation } from './Workstation';
+import { screenSpot, setDeskLamps, Workstation } from './Workstation';
+import { blobShadows, screenGlow } from './blobs';
 
 interface Seated {
   character: Character;
-  desk: Workstation;
+  /** Null in the hero: its desks are part of the office built ahead of time. */
+  desk: Workstation | null;
   team: string;
   leaving: boolean;
 }
@@ -58,6 +64,32 @@ export interface Anchor {
   y: number;
   depth: number;
   visible: boolean;
+}
+
+/**
+ * How the world is drawn. The app takes the defaults; the hero (NexPatch plan 043) asks for
+ * a light scene: D298 (no shadow map, no post-processing, the office built ahead of time),
+ * D297 (frame and resolution caps), D301 (a transparent canvas).
+ */
+export interface WorldOptions {
+  /** No sky, fog or ground, a transparent canvas, no shadow map or composer, no camera input. */
+  hero?: boolean;
+  /** Frames per second at most (0: as many as the display gives). */
+  maxFps?: number;
+  /** Upper bound for the device pixel ratio (default 1.75). */
+  pixelRatioCap?: number;
+  /** Lay the building out once from this roster and never again (the office's roster). */
+  pinned?: WorldState | null;
+  /** The shell and furniture built ahead of time (office/*.glb); nothing is generated. */
+  office?: Object3D | null;
+  /** False while baking the office: no characters. */
+  characters?: boolean;
+  /**
+   * Desks: 'agents' (the app: one per agent, made when it arrives), 'seats' (the bake: one at
+   * every seat of the roster) or 'none' (the hero: built ahead of time, screens drawn as one
+   * instanced mesh).
+   */
+  desks?: 'agents' | 'seats' | 'none';
 }
 
 export interface WorldCallbacks {
@@ -93,6 +125,12 @@ export class World {
   private plan: BuildingLayout | null = null;
   private building = new Building();
 
+  /** The building's outer footprint in world units (the office bake frames its shadows by it). */
+  bounds() {
+    const p = this.plan;
+    return p ? { x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1 } : null;
+  }
+
   /** The building's outline, the thing the camera frames. */
   private footprint() {
     const p = this.plan;
@@ -127,11 +165,26 @@ export class World {
   private autoFrame = true;
   private framedKey = '';
 
-  constructor(private container: HTMLElement, private cb: WorldCallbacks) {
+  private readonly hero: boolean;
+  private readonly pixelCap: number;
+  private readonly frameGap: number;
+  private blobs: InstancedMesh | null = null;
+  private screens: InstancedMesh | null = null;
+  /** The hero's people as instances (D298). */
+  private crowd: Crowd | null = null;
+  private bakedDesks = false;
+
+  constructor(private container: HTMLElement, private cb: WorldCallbacks, private opts: WorldOptions = {}) {
+    this.hero = Boolean(opts.hero);
+    this.pixelCap = opts.pixelRatioCap ?? 1.75;
+    this.pixelRatio = this.lockResolution ? Math.min(devicePixelRatio, 4) : Math.min(devicePixelRatio, this.pixelCap);
+    this.frameGap = opts.maxFps ? 1000 / opts.maxFps : 0;
     // The browser's own anti-aliasing for direct rendering; the composer's target has its own MSAA.
-    this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new WebGLRenderer({ antialias: true, alpha: this.hero, powerPreference: this.hero ? 'default' : 'high-performance' });
     this.renderer.setPixelRatio(this.pixelRatio);
-    this.renderer.shadowMap.enabled = true;
+    if (this.hero) this.renderer.setClearColor(0x000000, 0);
+    // The hero's shadows are baked into its office (D298); people get soft blobs.
+    this.renderer.shadowMap.enabled = !this.hero;
     // PCFSoftShadowMap is gone from three.js r18x (it fell back with a warning).
     this.renderer.shadowMap.type = PCFShadowMap;
     // The building barely moves; refresh shadows a few times a second, not every frame.
@@ -146,13 +199,15 @@ export class World {
     // Lights: soft sky fill plus one sun for shadows.
     this.scene.add(this.hemi);
     this.sun.position.set(14, 24, 10);
-    this.sun.castShadow = true;
+    this.sun.castShadow = !this.hero;
     this.sun.shadow.mapSize.setScalar(REC ? 8192 : 4096);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
     this.sun.shadow.radius = 4;
     this.scene.add(this.sun, this.sun.target);
-    for (let i = 0; i < 6; i++) {
+    // The hero's night is its lamps' own glow: six point lights in every shader cost compile
+    // time and fill rate a hero cannot spend (D297).
+    for (let i = 0; i < (this.hero ? 0 : 6); i++) {
       const l = new PointLight('#ffd9b8', 0, 14, 1.6);
       l.position.set(0, -50, 0);
       this.nightLights.push(l);
@@ -165,7 +220,19 @@ export class World {
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.position.y = -0.3;
     this.ground.receiveShadow = true;
-    this.scene.add(this.ground, this.courier.root, this.building.root);
+    this.scene.add(this.courier.root, this.building.root);
+    // The hero stands on the host page's own background (D301): no ground to end at an edge.
+    if (!this.hero) this.scene.add(this.ground);
+    if (opts.office) this.scene.add(opts.office);
+    if (this.hero) {
+      this.blobs = blobShadows(64);
+      this.crowd = new Crowd(RING_GEOMETRY);
+      this.scene.add(this.blobs, this.crowd.batch, this.crowd.rings);
+    }
+    if (opts.desks === 'none') {
+      this.screens = screenGlow(64);
+      this.scene.add(this.screens);
+    }
 
     this.camera.position.set(18, 20, 24);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -179,6 +246,8 @@ export class World {
     // Map-like: drag to pan, right-drag to orbit, scroll to zoom.
     this.controls.mouseButtons = { LEFT: MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.ROTATE };
     this.controls.touches = { ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_ROTATE };
+    // The hero's camera is the story's (src/hero/director.ts); the page around it scrolls.
+    if (this.hero) this.controls.enabled = false;
     this.controls.addEventListener('start', () => {
       // The user grabbed the camera: hand control over immediately.
       this.userDriving = true;
@@ -250,8 +319,9 @@ export class World {
     this.theme = theme;
     refreshPalette(theme);
     const p = PALETTES[theme];
-    this.scene.background = skyTexture(p.skyHorizon, p.sky);
-    this.scene.fog = new Fog(p.sky, 80, 260);
+    this.scene.background = this.hero ? null : skyTexture(p.skyHorizon, p.sky);
+    this.scene.fog = this.hero ? null : new Fog(p.sky, 80, 260);
+    if (this.blobs) (this.blobs.material as MeshBasicMaterial).opacity = theme === 'dark' ? 0.5 : 0.28;
     this.groundMat.color.set(p.floor);
     this.hemi.color.set(p.hemiSky);
     this.hemi.groundColor.set(p.hemiGround);
@@ -279,7 +349,7 @@ export class World {
   private projView = new Matrix4();
   /** ?rec (scripted recordings): fixed resolution, no adaptive drops. */
   private lockResolution = new URLSearchParams(location.search).has('rec');
-  private pixelRatio = this.lockResolution ? Math.min(devicePixelRatio, 4) : Math.min(devicePixelRatio, 1.75);
+  private pixelRatio = 1;
   private slowFrames = 0;
   private fastFrames = 0;
   private frameNo = 0;
@@ -299,6 +369,9 @@ export class World {
    */
   safeArea = { x: 1, y: 1 };
 
+  /** A slow sway of the camera around what it looks at (the hero, plan 043): radians either side. */
+  sway = { amplitude: 0, period: 48 };
+
   readonly perf = { frameMs: 0, fps: 0, syncMs: 0, worstSyncMs: 0, calls: 0, triangles: 0, agents: 0 };
 
   sync(state: WorldState) {
@@ -313,8 +386,10 @@ export class World {
     this.state = state;
     const instant = this.instantNext;
     this.instantNext = false;
-    this.plan = computeLayout(state, this.book);
-    this.building.update(this.plan);
+    // A pinned roster (the hero's office) lays the building out once.
+    const pinned = this.opts.pinned;
+    if (!pinned || !this.plan) this.plan = computeLayout(pinned || state, this.book);
+    this.building.update(this.plan, { shell: !this.opts.office });
 
     // Rooms
     for (const [id, room] of this.layout) {
@@ -327,8 +402,21 @@ export class World {
       r.layout(room);
     }
 
-    // Agents
-    for (const agent of Object.values(state.agents)) {
+    // The bake: a desk at every seat, nobody at them.
+    if (this.opts.desks === 'seats' && !this.bakedDesks) {
+      this.bakedDesks = true;
+      for (const agent of Object.values((pinned || state).agents)) {
+        const room = this.layout.get(agent.team);
+        const seat = room?.seats.get(agent.id);
+        if (!room || !seat) continue;
+        const desk = new Workstation(agent);
+        this.rooms.get(agent.team)!.floor.add(desk.root);
+        desk.setSeat(seat, true);
+      }
+    }
+
+    // Agents (none while the office is baked)
+    for (const agent of this.opts.characters === false ? [] : Object.values(state.agents)) {
       const room = this.layout.get(agent.team);
       const seat = room?.seats.get(agent.id);
       if (!room || !seat) continue;
@@ -339,17 +427,21 @@ export class World {
       }
       if (!s) {
         const character = new Character(agent);
-        const desk = new Workstation(agent);
+        const desk = (this.opts.desks ?? 'agents') === 'agents' ? new Workstation(agent) : null;
         const roomObj = this.rooms.get(agent.team)!;
-        roomObj.floor.add(desk.root, character.root);
-        desk.setSeat(seat, true);
+        roomObj.floor.add(character.root);
+        if (desk) {
+          roomObj.floor.add(desk.root);
+          desk.setSeat(seat, true);
+        }
         if (instant || this.reduced) character.setSeat(seat, true);
         else character.arrive(room.entry, seat);
         character.routeKey = routeKey(room, seat);
+        this.crowd?.add(agent.id, character);
         s = { character, desk, team: agent.team, leaving: false };
         this.agents.set(agent.id, s);
       } else {
-        s.desk.setSeat(seat);
+        s.desk?.setSeat(seat);
         const key = routeKey(room, seat);
         if (key !== s.character.routeKey) {
           // A new layout while walking: plan the rest of the way around the new walls (plan 027, D186).
@@ -433,8 +525,9 @@ export class World {
   private dropAgent(id: string) {
     const s = this.agents.get(id);
     if (!s) return;
+    this.crowd?.remove(id);
     s.character.dispose();
-    s.desk.dispose();
+    s.desk?.dispose();
     this.agents.delete(id);
     if (this.selected === id) this.cb.onPick(null, null);
     // Remove empty rooms once everyone has walked out.
@@ -443,6 +536,19 @@ export class World {
       this.rooms.get(team)?.dispose();
       this.rooms.delete(team);
     }
+  }
+
+  /** Everyone at their seat at once, nobody on the way (the hero's posters). */
+  settle() {
+    for (const [id, s] of [...this.agents]) {
+      if (s.leaving) {
+        this.dropAgent(id);
+        continue;
+      }
+      const seat = this.layout.get(s.team)?.seats.get(id);
+      if (seat) s.character.setSeat(seat, true);
+    }
+    this.courier.clear();
   }
 
   reset() {
@@ -608,6 +714,13 @@ export class World {
         this.flightVel.target.set(0, 0, 0);
         this.flightVel.position.set(0, 0, 0);
       }
+    } else if (this.sway.amplitude && !this.following && !this.reduced) {
+      // d/dt of A·sin(ωt): rotate the view about the target's vertical by this frame's share.
+      const w = (2 * Math.PI) / this.sway.period;
+      const da = this.sway.amplitude * w * Math.cos(w * this.elapsed) * dt;
+      const off = this.camera.position.clone().sub(this.controls.target);
+      off.applyAxisAngle(UP, da);
+      this.camera.position.copy(this.controls.target).add(off);
     } else if (this.following && !this.userDriving) {
       // Keep a selected agent centred as it moves (walking in, standing up).
       const s = this.agents.get(this.following);
@@ -719,6 +832,7 @@ export class World {
 
   onFrame?: () => void;
 
+  private lastDraw = 0;
   private loop = () => {
     if (!this.shouldRun()) {
       this.running = false;
@@ -726,6 +840,9 @@ export class World {
     }
     requestAnimationFrame(this.loop);
     const now = performance.now();
+    // A frame-rate cap (the hero: 30 fps, D297); a millisecond of slack for display jitter.
+    if (this.frameGap && now - this.lastDraw < this.frameGap - 1) return;
+    this.lastDraw = now;
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     this.elapsed += dt;
@@ -745,7 +862,7 @@ export class World {
         // Monitors are canvas textures: only redraw the ones you can actually read.
         const near = this.screenBudget > 0 && this.isNear(s.character.root);
         if (near) this.screenBudget--;
-        s.desk.update(dt, this.elapsed, agent, dark, s.character.isSeated(), s.character.root.rotation.y, near);
+        s.desk?.update(dt, this.elapsed, agent, dark, s.character.isSeated(), s.character.root.rotation.y, near);
       }
     }
     this.building.tick(dt, this.camera);
@@ -761,7 +878,13 @@ export class World {
     if (this.frameNo % 30 === 0) this.placeNightLights();
     const r0 = performance.now();
     this.renderer.info.reset();
-    if (dark || this.lockResolution) {
+    if (this.blobs) this.placeBlobs();
+    if (this.screens) this.placeScreens();
+    if (this.crowd) {
+      this.scene.updateMatrixWorld();
+      this.crowd.update();
+    }
+    if ((dark && !this.hero) || this.lockResolution) {
       const post = this.post();
       this.bloom!.enabled = dark;
       post.render();
@@ -775,6 +898,49 @@ export class World {
     p.triangles = this.renderer.info.render.triangles;
     p.agents = this.agents.size;
   };
+
+  /** One soft shadow under every visible person (the hero has no shadow map, D298). */
+  private blobMatrix = new Matrix4();
+  private placeBlobs() {
+    const blobs = this.blobs!;
+    let n = 0;
+    for (const s of this.agents.values()) {
+      if (n >= blobs.instanceMatrix.count) break;
+      const root = s.character.root;
+      if (!root.visible) continue;
+      root.getWorldPosition(this.tmpV);
+      this.blobMatrix.makeTranslation(this.tmpV.x, 0.012, this.tmpV.z);
+      blobs.setMatrixAt(n++, this.blobMatrix);
+    }
+    blobs.count = n;
+    blobs.instanceMatrix.needsUpdate = true;
+  }
+
+  /** The hero's live screens (desks built ahead of time): one quad per working agent's monitor. */
+  private screenColor = new Color();
+  private placeScreens() {
+    const screens = this.screens!;
+    const local = new Matrix4();
+    let n = 0;
+    for (const [id, s] of this.agents) {
+      const agent = this.state?.agents[id];
+      const room = this.rooms.get(s.team);
+      const seat = room && this.layout.get(s.team)?.seats.get(id);
+      if (!agent || !room || !seat || n >= screens.instanceMatrix.count) continue;
+      const spot = screenSpot(id);
+      // Seat frame (as Workstation.setSeat), then the monitor's place on the desk.
+      local.makeRotationY(seat.yaw).setPosition(seat.x, 0, seat.z);
+      this.blobMatrix.makeTranslation(spot.x, spot.y, spot.z).premultiply(local).premultiply(room.floor.matrixWorld);
+      screens.setMatrixAt(n, this.blobMatrix);
+      const on = s.character.isSeated() && agent.status !== 'offline';
+      this.screenColor.set(on ? STATUS_COLORS[agent.status] : '#000000').lerp(this.tmpColor.set('#ffffff'), on ? 0.25 : 0);
+      screens.setColorAt(n++, this.screenColor);
+    }
+    screens.count = n;
+    screens.instanceMatrix.needsUpdate = true;
+    if (screens.instanceColor) screens.instanceColor.needsUpdate = true;
+  }
+  private tmpColor = new Color();
 
   private placeNightLights() {
     const night = this.theme === 'dark';
@@ -799,7 +965,7 @@ export class World {
   private adaptResolution(dt: number) {
     if (dt > 1 / 40) this.slowFrames++;
     else if (dt < 1 / 55) this.fastFrames++;
-    const cap = Math.min(devicePixelRatio, 1.75);
+    const cap = Math.min(devicePixelRatio, this.pixelCap);
     let next = this.pixelRatio;
     const now = performance.now();
     if (now - this.lastStep < 4000) return;
@@ -835,6 +1001,8 @@ export class World {
     this.bloom?.setSize(w, h);
   }
 }
+
+const UP = new Vector3(0, 1, 0);
 
 /** Seconds a camera flight takes to (almost) arrive. */
 const FLIGHT_RESPONSE = 1.1;

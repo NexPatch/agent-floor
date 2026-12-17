@@ -1,4 +1,5 @@
 import { BRAND, drawMark } from '../brand';
+import { defineMaterial, materialFactory } from './kit';
 import { CanvasTexture, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
 import { DISPLAY_FONT } from './text';
 import { REC } from './quality';
@@ -241,9 +242,11 @@ export const logoMaterial = () =>
 const mats = new Map<string, MeshStandardMaterial>();
 function matOnce(key: string, make: () => MeshStandardMaterial) {
   let m = mats.get(key);
-  if (!m) mats.set(key, (m = make()));
+  if (!m) mats.set(key, (m = defineMaterial(`tex:${key}`, make())));
   return m;
 }
+// The office bake (plan 043, D298) names these by key; the hero makes them again from it.
+materialFactory('tex:', (rest) => (rest === 'clock' ? clockMaterial() : rest === 'logo' ? logoMaterial() : /^poster\d+$/.test(rest) ? posterMaterial(Number(rest.slice(6))) : null));
 
 /**
  * The corridor's wayfinding line (plan 028, D195): the guide's gradient sweep, #ffb59e →
