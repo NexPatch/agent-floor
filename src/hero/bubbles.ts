@@ -48,6 +48,8 @@ export class Bubbles {
   frame(anchors: Anchor[]) {
     const now = performance.now();
     const at = new Map(anchors.map((a) => [a.id, a]));
+    // Two people talking at once: the later bubble moves up until it no longer covers the other.
+    const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
     for (const [id, b] of this.live) {
       const a = at.get(id);
       if (!a || now > b.until + 400) {
@@ -57,7 +59,16 @@ export class Bubbles {
       }
       if (now > b.until) b.root.classList.add('out');
       b.root.style.visibility = a.visible ? '' : 'hidden';
-      b.root.style.transform = `translate3d(${a.x.toFixed(1)}px, ${(a.y - 6).toFixed(1)}px, 0) translate(-50%, -100%)`;
+      const w = b.root.offsetWidth;
+      const h = b.root.offsetHeight;
+      let y = a.y - 6;
+      for (let i = 0; i < 4; i++) {
+        const hit = placed.find((r) => a.x - w / 2 < r.x1 && a.x + w / 2 > r.x0 && y - h < r.y1 && y > r.y0);
+        if (!hit) break;
+        y = hit.y0 - 6;
+      }
+      placed.push({ x0: a.x - w / 2, x1: a.x + w / 2, y0: y - h, y1: y });
+      b.root.style.transform = `translate3d(${a.x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
     }
   }
 }
