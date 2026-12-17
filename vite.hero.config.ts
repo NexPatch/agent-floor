@@ -11,8 +11,9 @@ export default defineConfig({
   base: './',
   publicDir: resolve(import.meta.dirname, 'hero/public'),
   server: { fs: { allow: [resolve(import.meta.dirname)] } },
-  // The pages in hero/ load the fork's sources as /src/… (outside this root).
-  resolve: { alias: [{ find: /^\/src\//, replacement: `${resolve(import.meta.dirname, 'src')}/` }] },
+  // The pages in hero/ load the fork's sources as /@floor/… (outside this root). Not /src/:
+  // in the image build the repository itself is at /src.
+  resolve: { alias: [{ find: /^\/@floor\//, replacement: `${resolve(import.meta.dirname, 'src')}/` }] },
   build: {
     outDir: resolve(import.meta.dirname, 'dist-hero'),
     emptyOutDir: true,
