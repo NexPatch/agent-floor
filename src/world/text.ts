@@ -1,9 +1,12 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three';
 import { REC } from './quality';
 
-export const UI_FONT = '"Inter Variable", system-ui, sans-serif';
-export const DISPLAY_FONT = '"Space Grotesk Variable", "Inter Variable", system-ui, sans-serif';
-export const MONO_FONT = '"JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace';
+import { BRAND } from '../brand';
+
+/** The brand kit's families (--np-font, --np-font-heading, --np-font-mono; D241, D300), read at draw time. */
+export const UI_FONT = () => BRAND.fontUi;
+export const DISPLAY_FONT = () => BRAND.fontDisplay;
+export const MONO_FONT = () => BRAND.fontMono;
 
 export function makeCanvas(w: number, h: number) {
   const canvas = document.createElement('canvas');

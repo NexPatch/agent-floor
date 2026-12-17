@@ -10,7 +10,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   MOUSE,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   PointLight,
   PerspectiveCamera,
   PlaneGeometry,
@@ -79,8 +79,10 @@ export class World {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(34, 1, 0.1, 400);
   private controls: OrbitControls;
-  private composer: EffectComposer;
-  private bloom: UnrealBloomPass;
+  /** Post-processing only while bloom runs (dark theme) or for recordings (plan 043, D299). */
+  private composer: EffectComposer | null = null;
+  private bloom: UnrealBloomPass | null = null;
+  private bloomStrength = 0.2;
   private hemi = new HemisphereLight();
   private sun = new DirectionalLight();
   private ground: Mesh;
@@ -126,10 +128,12 @@ export class World {
   private framedKey = '';
 
   constructor(private container: HTMLElement, private cb: WorldCallbacks) {
-    this.renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    // The browser's own anti-aliasing for direct rendering; the composer's target has its own MSAA.
+    this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    // PCFSoftShadowMap is gone from three.js r18x (it fell back with a warning).
+    this.renderer.shadowMap.type = PCFShadowMap;
     // The building barely moves; refresh shadows a few times a second, not every frame.
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.toneMapping = ACESFilmicToneMapping;
@@ -186,6 +190,23 @@ export class World {
     });
     this.controls.addEventListener('end', () => (this.userDriving = false));
 
+    this.bindPointer();
+    new ResizeObserver(() => this.resize()).observe(container);
+    this.resize();
+    matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (e) => (this.reduced = e.matches));
+    // Draw only while someone can see it (plan 043, D299): not when scrolled away or hidden.
+    new IntersectionObserver((entries) => {
+      this.inView = entries.some((e) => e.isIntersecting);
+      this.wake();
+    }).observe(container);
+    document.addEventListener('visibilitychange', () => this.wake());
+    this.setTheme('light');
+    this.wake();
+  }
+
+  /** The composer, made the first time bloom or a recording needs it. */
+  private post() {
+    if (this.composer) return this.composer;
     const size = new Vector2();
     this.renderer.getDrawingBufferSize(size);
     // At 4K-and-up the supersampling already smooths edges; 8x MSAA there costs too much memory.
@@ -194,16 +215,33 @@ export class World {
     const rt = new WebGLRenderTarget(size.x || 1, size.y || 1, { type: HalfFloatType, samples });
     this.composer = new EffectComposer(this.renderer, rt);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new Vector2(1, 1), 0.2, 0.55, 1.02);
+    this.bloom = new UnrealBloomPass(new Vector2(1, 1), this.bloomStrength, 0.55, 1.02);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+    this.composer.setSize(this.size.w, this.size.h);
+    this.bloom.setSize(this.size.w, this.size.h);
+    return this.composer;
+  }
 
-    this.bindPointer();
-    new ResizeObserver(() => this.resize()).observe(container);
-    this.resize();
-    matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (e) => (this.reduced = e.matches));
-    this.setTheme('light');
-    this.loop();
+  /** Compile every shader the scene needs before it is shown (plan 043, D299). */
+  async prepare() {
+    try {
+      await this.renderer.compileAsync(this.scene, this.camera);
+    } catch {
+      /* compiling on first use still works */
+    }
+  }
+
+  private inView = true;
+  private running = false;
+  private shouldRun() {
+    return this.inView && document.visibilityState !== 'hidden';
+  }
+  private wake() {
+    if (this.running || !this.shouldRun()) return;
+    this.running = true;
+    this.last = performance.now();
+    requestAnimationFrame(this.loop);
   }
 
   // ---------------------------------------------------------------- theme
@@ -220,9 +258,9 @@ export class World {
     this.hemi.intensity = p.hemiIntensity;
     this.sun.color.set(p.sunColor);
     this.sun.intensity = p.sunIntensity;
-    this.bloom.strength = p.bloom;
-    // Bloom only matters at night; skip the whole pass in daylight.
-    this.bloom.enabled = theme === 'dark';
+    this.bloomStrength = p.bloom;
+    if (this.bloom) this.bloom.strength = p.bloom;
+    // Bloom only matters at night: in daylight the scene renders straight to the canvas.
     applyThemeToMaterials(theme);
     setDeskLamps(p.lampIntensity);
     setNightGlow(theme === 'dark');
@@ -657,8 +695,7 @@ export class World {
   /** Screen positions above each head, for the HTML name tags. */
   anchors(): Anchor[] {
     const out: Anchor[] = [];
-    const w = this.container.clientWidth;
-    const h = this.container.clientHeight;
+    const { w, h } = this.size;
     const v = new Vector3();
     for (const [id, s] of this.agents) {
       s.character.headWorld(v);
@@ -683,6 +720,10 @@ export class World {
   onFrame?: () => void;
 
   private loop = () => {
+    if (!this.shouldRun()) {
+      this.running = false;
+      return;
+    }
     requestAnimationFrame(this.loop);
     const now = performance.now();
     const dt = Math.min(0.05, (now - this.last) / 1000);
@@ -720,7 +761,12 @@ export class World {
     if (this.frameNo % 30 === 0) this.placeNightLights();
     const r0 = performance.now();
     this.renderer.info.reset();
-    this.composer.render();
+    if (dark || this.lockResolution) {
+      const post = this.post();
+      this.bloom!.enabled = dark;
+      post.render();
+    }
+    else this.renderer.render(this.scene, this.camera);
     this.onFrame?.();
     const p = this.perf;
     p.frameMs = p.frameMs * 0.9 + (performance.now() - r0) * 0.1;
@@ -744,17 +790,25 @@ export class World {
     });
   }
 
-  /** Dynamic resolution: render fewer pixels when frames run long, more when there is headroom. */
+  /**
+   * Dynamic resolution: render fewer pixels when frames run long, more when there is headroom.
+   * Each step resizes the render targets, so steps are rare (plan 043, D299): down after 90
+   * slow frames, up after 600 fast ones, never twice within four seconds.
+   */
+  private lastStep = 0;
   private adaptResolution(dt: number) {
     if (dt > 1 / 40) this.slowFrames++;
     else if (dt < 1 / 55) this.fastFrames++;
     const cap = Math.min(devicePixelRatio, 1.75);
     let next = this.pixelRatio;
-    if (this.slowFrames > 40) next = Math.max(0.75, this.pixelRatio - 0.25);
-    else if (this.fastFrames > 300 && this.pixelRatio < cap) next = Math.min(cap, this.pixelRatio + 0.25);
-    if (this.slowFrames > 40 || this.fastFrames > 300) {
+    const now = performance.now();
+    if (now - this.lastStep < 4000) return;
+    if (this.slowFrames > 90) next = Math.max(0.75, this.pixelRatio - 0.25);
+    else if (this.fastFrames > 600 && this.pixelRatio < cap) next = Math.min(cap, this.pixelRatio + 0.25);
+    if (this.slowFrames > 90 || this.fastFrames > 600) {
       this.slowFrames = 0;
       this.fastFrames = 0;
+      this.lastStep = now;
     }
     if (next !== this.pixelRatio) {
       this.pixelRatio = next;
@@ -763,9 +817,12 @@ export class World {
     }
   }
 
+  /** The container's size, measured on resize only: reading it every frame forces a layout. */
+  private size = { w: 1, h: 1 };
   private resize() {
-    const w = this.container.clientWidth;
-    const h = this.container.clientHeight;
+    const w = this.container.clientWidth || 1;
+    const h = this.container.clientHeight || 1;
+    this.size = { w, h };
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     const portrait = w / h < 0.8;
@@ -774,8 +831,8 @@ export class World {
       if (this.state && this.autoFrame) this.frameAll();
     }
     this.renderer.setSize(w, h);
-    this.composer.setSize(w, h);
-    this.bloom.setSize(w, h);
+    this.composer?.setSize(w, h);
+    this.bloom?.setSize(w, h);
   }
 }
 

@@ -231,7 +231,7 @@ export const logoMaterial = () =>
       // Ours: the mark (drawn from its SVG paths, viewBox 40x40) and the name.
       drawMark(ctx, 36, 128 - 75, 150);
       ctx.fillStyle = '#131313';
-      ctx.font = `700 118px ${DISPLAY_FONT}`;
+      ctx.font = `700 118px ${DISPLAY_FONT()}`;
       ctx.textBaseline = 'middle';
       ctx.fillText(BRAND.name, 210, 136);
     });

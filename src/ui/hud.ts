@@ -404,9 +404,12 @@ export class Hud {
 
   /** "About this floor" (plan 028, D194): what it shows and never shows, keys, credit (D190). */
   private buildSheet() {
-    const docs = BRAND.docs
-      ? `<p class="sheet-links"><a href="${esc(BRAND.docs)}" target="_blank" rel="noopener">${esc(t('about.docs'))}${icon('external')}</a></p>`
-      : '';
+    const links = [
+      BRAND.docs ? `<a href="${esc(BRAND.docs)}" target="_blank" rel="noopener">${esc(t('about.docs'))}${icon('external')}</a>` : '',
+      // The installation's style guide (plan 035, D242; plan 043): where the floor's look comes from.
+      BRAND.guide ? `<a href="${esc(BRAND.guide)}" target="_blank" rel="noopener">${esc(t('about.guide'))}${icon('external')}</a>` : '',
+    ].filter(Boolean);
+    const docs = links.length ? `<p class="sheet-links">${links.join(' · ')}</p>` : '';
     const upstream = `<a href="${esc(REPO_URL)}" target="_blank" rel="noopener noreferrer">Agent Floor</a>`;
     this.sheet.innerHTML = `
       <div class="scrim"></div>

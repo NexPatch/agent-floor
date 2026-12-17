@@ -1,6 +1,6 @@
 {
   "name": "agent-floor",
-  "version": "0.1.0-nexpatch.2",
+  "version": "0.1.0-nexpatch.3",
   "description": "A live 3D office for your coding agents. See every agent at its desk, what it is doing, and who it is talking to. Works with Claude Code, Codex, Cursor, or anything that can send an HTTP request.",
   "type": "module",
   "license": "MIT",
@@ -36,7 +36,9 @@
     "demo": "node bin/agent-floor.mjs demo",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
-    "prepublishOnly": "npm run build && npm test"
+    "prepublishOnly": "npm run build && npm test",
+    "brand:fallback": "node scripts/brand-fallback.mjs",
+    "lint": "node scripts/lint-colours.mjs && node scripts/brand-fallback.mjs --check"
   },
   "devDependencies": {
     "@phosphor-icons/core": "^2.1.1",
@@ -57,9 +59,7 @@
   "optionalDependencies": {
     "electron": "^44.7.0"
   },
-  "dependencies": {
-    "@fontsource-variable/inter": "^5.3.2",
-    "@fontsource-variable/jetbrains-mono": "^5.3.1",
-    "@fontsource-variable/space-grotesk": "^5.3.1"
+  "nexpatch": {
+    "appKit": "v1.11.2"
   }
 }

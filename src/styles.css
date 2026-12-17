@@ -1,80 +1,56 @@
-/* Agent Floor in our company style (NexPatch plans 027 and 028).
-   The look comes from the installation's brand kit (D191): /brand/tokens.css sets the
-   --np-* tokens (plan 020's contract), loaded after this file, so its values win; the values
-   below are NexPatch's and stand in when there is no kit. The page always carries
-   data-theme, which the kit's tokens follow. Near-square surfaces (2 px), 1 px hairlines,
-   depth from glows rather than shadows, one accent (the installation's filled accent, set by
-   brand.ts as --accent), Space Grotesk / Inter / JetBrains Mono, mono eyebrows for labels.
-   Status colours are semantic only (D193). */
+/* Agent Floor in our company style (NexPatch plans 027, 028 and 043).
+   Every colour, font, corner and glass value comes from the installation's brand kit
+   (/brand/tokens.css, --np-*, the nexpatch/1 contract; D191, D300), loaded after this file,
+   so its values win. Until then, and where there is no kit, src/brand/fallback.css stands in:
+   generated from app-kit's tokens at a pinned tag, never typed here. The page always
+   carries data-theme, which the kit's tokens follow. No colour values in this file
+   (scripts/lint-colours.mjs). The one filled accent is the installation's (brand.json
+   accent, set by brand.ts as --accent); agent states are the kit's working, needs and done. */
 
 :root {
-  --np-page: #ffffff;
-  --np-card: #f2efec;
-  --np-tile: #eae5e0;
-  --np-fg: #141312;
-  --np-muted: #604d45;
-  --np-line: rgba(0, 0, 0, 0.07);
-  --np-sep: rgba(0, 0, 0, 0.22);
-  --np-accent: #932d09;
-  --np-green: #115e2d;
-  --np-red: #9b1220;
-}
-
-:root[data-theme='dark'] {
-  --np-page: #131313;
-  --np-card: #201f1f;
-  --np-tile: #2a2a2a;
-  --np-fg: #e5e2e1;
-  --np-muted: #a69288;
-  --np-line: rgba(255, 255, 255, 0.07);
-  --np-sep: rgba(255, 255, 255, 0.18);
-  --np-accent: #ffb59e;
-  --np-green: #22c55e;
-  --np-red: #ffb4ab;
-}
-
-:root {
-  --accent: #ff571a;
-  /* Text on the filled accent: dark, as on the website's filled buttons. */
-  --accent-ink: #131313;
+  /* brand.ts sets both from brand.json before anything is drawn. */
+  --accent: var(--np-state-working);
+  --accent-ink: var(--np-page);
   --bg: var(--np-page);
   --text: var(--np-fg);
   --text-2: var(--np-muted);
   /* 4.5:1 on the panels (design check, D196): labels use the kit's muted colour itself. */
   --text-3: var(--np-muted);
-  --glass: color-mix(in srgb, var(--np-page) 80%, transparent);
-  --glass-strong: color-mix(in srgb, var(--np-page) 94%, transparent);
-  --glass-edge: var(--np-sep);
+  --glass: var(--np-glass);
+  --glass-strong: color-mix(in srgb, var(--np-card) 94%, transparent);
+  --glass-edge: var(--np-glass-border);
+  --glass-blur: var(--np-glass-blur);
   --line: var(--np-sep);
   --fill: color-mix(in srgb, var(--np-fg) 5%, transparent);
   --fill-2: color-mix(in srgb, var(--np-fg) 9%, transparent);
   --focus: var(--np-accent);
   --link: var(--np-accent);
-  --blue: #0559d4;
-  --waiting: #f59e0b;
-  --code-bg: #131313;
-  --code-ink: #e5e2e1;
+  /* Agent states (style guide): working, needs you, done. Thinking shares working's colour. */
+  --working: var(--np-state-working);
+  --waiting: var(--np-state-needs);
+  --done: var(--np-state-done);
+  --code-bg: color-mix(in srgb, var(--np-fg) 92%, var(--np-page));
+  --code-ink: var(--np-page);
   /* No drop shadows (guide, layout): a hairline separates panels from the scene. */
   --shadow: 0 0 0 0 transparent;
   --glow: 0 0 15px color-mix(in srgb, var(--accent) 40%, transparent);
-  --scrim: rgba(19, 19, 19, 0.36);
-  --radius-panel: 2px;
-  --radius-code: 2px;
-  --font-display: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
-  --font-sans: 'Inter Variable', system-ui, -apple-system, sans-serif;
-  --font-mono: var(--font-mono);
+  --scrim: color-mix(in srgb, var(--np-fg) 36%, transparent);
+  --radius-panel: var(--np-radius);
+  --radius-code: var(--np-radius);
+  --font-display: var(--np-font-heading);
+  --font-sans: var(--np-font);
+  --font-mono: var(--np-font-mono);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --spring: cubic-bezier(0.34, 1.32, 0.64, 1);
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --glass: color-mix(in srgb, var(--np-card) 78%, transparent);
   --glass-strong: color-mix(in srgb, var(--np-card) 94%, transparent);
-  --glass-edge: var(--np-line);
-  --line: rgba(255, 255, 255, 0.1);
-  --blue: #b1c5ff;
-  --scrim: rgba(0, 0, 0, 0.55);
+  --line: var(--np-sep);
+  --code-bg: color-mix(in srgb, var(--np-page) 70%, var(--np-card));
+  --code-ink: var(--np-fg);
+  --scrim: color-mix(in srgb, var(--np-page) 60%, transparent);
   color-scheme: dark;
 }
 
@@ -126,8 +102,8 @@ button {
 .glass {
   background: var(--glass);
   /* A light blur: re-blurring a live 3D scene every frame is expensive. */
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
-  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
   border: 1px solid var(--glass-edge);
   box-shadow: var(--shadow);
 }
@@ -261,7 +237,7 @@ button {
 
 .mode.live .pulse {
   background: var(--np-green);
-  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.5);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--done) 50%, transparent);
   animation: pulse 2.2s var(--ease-out) infinite;
 }
 
@@ -276,10 +252,10 @@ button {
 
 @keyframes pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.45);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--done) 45%, transparent);
   }
   100% {
-    box-shadow: 0 0 0 8px rgba(34, 197, 94, 0);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--done) 0%, transparent);
   }
 }
 
@@ -424,7 +400,7 @@ button {
 .team-chip .swatch {
   width: 10px;
   height: 10px;
-  border-radius: 2px;
+  border-radius: var(--radius-panel);
 }
 
 .team-chip .count {
@@ -501,7 +477,7 @@ button {
 
 .world-chip.active {
   background: var(--text);
-  color: var(--bg, #fff);
+  color: var(--bg);
 }
 
 .world-chip:focus-visible {
@@ -679,7 +655,7 @@ button {
   transform-origin: 50% 100%;
   max-width: 240px;
   padding: 8px 12px 9px;
-  border-radius: 2px;
+  border-radius: var(--radius-panel);
   background: var(--glass-strong);
   border: 1px solid var(--glass-edge);
   font-size: 13px;
@@ -855,7 +831,7 @@ button {
 .now {
   margin-top: 12px;
   padding: 12px 14px;
-  border-radius: 2px;
+  border-radius: var(--radius-panel);
   background: var(--fill);
 }
 
@@ -944,13 +920,13 @@ button {
 .h-kind {
   width: 6px;
   height: 6px;
-  border-radius: 2px;
+  border-radius: var(--radius-panel);
   background: var(--text-3);
   transform: translateY(-1px);
 }
 
 .k-tool {
-  background: var(--blue);
+  background: var(--working);
 }
 
 .k-message {
@@ -1067,7 +1043,7 @@ button {
   max-height: calc(100dvh - 32px);
   overflow: auto;
   padding: 22px;
-  border-radius: 2px;
+  border-radius: var(--radius-panel);
   background: var(--glass-strong);
   opacity: 0;
   transform: translateY(18px) scale(0.97);
@@ -1229,9 +1205,9 @@ button {
   z-index: 20;
   margin: 0;
   padding: 8px 10px;
-  border-radius: 2px;
-  background: rgba(0, 0, 0, 0.72);
-  color: #9ef0b0;
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--np-page) 85%, transparent);
+  color: var(--done);
   font: 500 11px/1.5 var(--font-mono);
   pointer-events: none;
 }
@@ -1297,7 +1273,7 @@ button {
 }
 
 .btn {
-  border-radius: 2px;
+  border-radius: var(--radius-panel);
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 13px;
@@ -1318,7 +1294,7 @@ button {
 }
 
 .link-btn {
-  border-radius: 2px;
+  border-radius: var(--radius-panel);
 }
 
 .team-chip .swatch {
@@ -1402,7 +1378,7 @@ button {
   content: '';
   width: 160px;
   height: 2px;
-  background: linear-gradient(90deg, #ffb59e, #b1c5ff, #c7bfff);
+  background: linear-gradient(90deg, var(--np-glow-1), var(--np-glow-2), var(--np-glow-3));
   background-size: 200% 100%;
   animation: nxp-sweep 1.8s linear infinite;
 }

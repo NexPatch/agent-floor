@@ -1,6 +1,6 @@
-import '@fontsource-variable/inter';
-import '@fontsource-variable/space-grotesk';
-import '@fontsource-variable/jetbrains-mono';
+// The fallback tokens first (generated from app-kit, plan 043 D300); the installation's
+// /brand/tokens.css and /_brand/fonts.css, loaded by loadBrand(), win.
+import './brand/fallback.css';
 import './styles.css';
 import { BRAND, loadBrand, markHtml } from './brand';
 import { t } from './i18n';
@@ -54,15 +54,9 @@ let theme: ThemeName = initialTheme();
 document.documentElement.dataset.theme = theme;
 
 async function boot() {
-  // The installation's brand (name, tokens, logos, language) before anything is drawn, and
-  // the fonts, because canvas textures draw text.
-  await Promise.all([
-    loadBrand(),
-    Promise.race([
-      Promise.all([document.fonts.load('600 24px "Inter Variable"'), document.fonts.load('600 24px "Space Grotesk Variable"'), document.fonts.load('500 20px "JetBrains Mono Variable"')]),
-      new Promise((r) => setTimeout(r, 1500)),
-    ]),
-  ]);
+  // The installation's brand (name, tokens, fonts, logos, language) before anything is drawn:
+  // canvas textures draw text in the kit's fonts. One deadline for all of it (D299).
+  await loadBrand();
 
   // Until the first state arrives: the brand, not an empty grey scene.
   const loading = document.createElement('div');
@@ -123,10 +117,18 @@ async function boot() {
 
   let lastSelected: string | null = null;
   store.onEffect((e) => world.handleEffect(e));
+  // The loading screen goes once the first state is drawn and its shaders are compiled
+  // (plan 043, D299), so the scene does not stutter in.
+  let preparing = false;
   store.subscribe(() => {
-    if (store.mode !== 'connecting' && !loading.classList.contains('gone')) {
-      loading.classList.add('gone');
-      setTimeout(() => loading.remove(), 700);
+    if (store.mode !== 'connecting' && !preparing) {
+      preparing = true;
+      requestAnimationFrame(() =>
+        world.prepare().finally(() => {
+          loading.classList.add('gone');
+          setTimeout(() => loading.remove(), 700);
+        }),
+      );
     }
     world.setWorldName(store.mode === 'demo' || !store.world || store.world.id === 'default' ? '' : store.world.name);
     world.sync(store.state);

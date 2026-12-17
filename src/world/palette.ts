@@ -1,6 +1,7 @@
 import { Color } from 'three';
 import type { Status } from '../../shared/protocol';
 import { BRAND, token } from '../brand';
+import { FALLBACK } from '../brand/fallback';
 import { t } from '../i18n';
 
 export type ThemeName = 'light' | 'dark';
@@ -92,9 +93,9 @@ const mixHex = (a: string, b: string, k: number) => '#' + c(a).lerp(c(b), k).get
 export function refreshPalette(theme: ThemeName) {
   const b = BASE[theme];
   const p = PALETTES[theme];
-  const page = safe(token('page', ''), theme === 'dark' ? '#131313' : '#ffffff');
-  const card = safe(token('card', ''), theme === 'dark' ? '#201f1f' : '#f2efec');
-  const tile = safe(token('tile', ''), theme === 'dark' ? '#2a2a2a' : '#eae5e0');
+  const page = safe(token('page', ''), FALLBACK[theme].page);
+  const card = safe(token('card', ''), FALLBACK[theme].card);
+  const tile = safe(token('tile', ''), FALLBACK[theme].tile);
   if (theme === 'dark') {
     p.sky = mixHex(page, '#000000', 0.3);
     p.skyHorizon = mixHex(page, card, 0.6);
@@ -122,44 +123,44 @@ function safe(v: string, fallback: string) {
 }
 
 /**
- * Status colours (D193): the guide's semantic set. Thinking and working share one colour
- * (the guide's blue) and differ by motion; done and error follow the kit's green and red.
- * STATUS_COLORS follows the page's theme (HUD, 3D rings); screens are always dark and
- * whiteboards always light, so they ask for their own set.
+ * Status colours (D193, plan 043 D300): the style guide's agent states from the brand kit,
+ * working (thinking shares it and differs by motion), needs you (waiting) and done; error is
+ * the kit's red, idle its muted colour. STATUS_COLORS follows the page's theme (HUD, 3D
+ * rings) and reads the installation's tokens; screens are always dark and whiteboards always
+ * light, so they ask for their own set. Values without a kit: src/brand/fallback.ts.
  */
+function statusSet(v: (name: 'muted' | 'page' | 'red' | 'state-working' | 'state-needs' | 'state-done') => string): Record<Status, string> {
+  return {
+    idle: v('muted'),
+    thinking: v('state-working'),
+    working: v('state-working'),
+    waiting: v('state-needs'),
+    done: v('state-done'),
+    error: v('red'),
+    offline: mixHex(v('muted'), v('page'), 0.45),
+  };
+}
+
 const STATUS_BASE: Record<ThemeName, Record<Status, string>> = {
-  light: {
-    idle: '#8a7a72',
-    thinking: '#0559d4',
-    working: '#0559d4',
-    waiting: '#f59e0b',
-    done: '#15803d',
-    error: '#b3261e',
-    offline: '#b5aaa4',
-  },
-  dark: {
-    idle: '#a69288',
-    thinking: '#b1c5ff',
-    working: '#b1c5ff',
-    waiting: '#f59e0b',
-    done: '#22c55e',
-    error: '#ffb4ab',
-    offline: '#5f5551',
-  },
+  light: statusSet((n) => FALLBACK.light[n]),
+  dark: statusSet((n) => FALLBACK.dark[n]),
 };
 
 export const STATUS_COLORS: Record<Status, string> = { ...STATUS_BASE.light };
+let statusTheme: ThemeName = 'light';
 
 function refreshStatus(theme: ThemeName) {
-  Object.assign(STATUS_COLORS, STATUS_BASE[theme]);
-  STATUS_COLORS.done = safe(token('green', ''), STATUS_BASE[theme].done);
-  STATUS_COLORS.error = safe(token('red', ''), STATUS_BASE[theme].error);
-  if (theme === 'light') STATUS_COLORS.done = STATUS_BASE.light.done;
+  statusTheme = theme;
+  Object.assign(STATUS_COLORS, statusSet((n) => safe(token(n, ''), FALLBACK[theme][n])));
 }
 
 /** The status colours on a given ground: 'dark' for screens, 'light' for whiteboards. */
 export function statusColors(ground: ThemeName) {
-  return STATUS_BASE[ground];
+  if (ground === statusTheme) return STATUS_COLORS;
+  const set = STATUS_BASE[ground];
+  // brand.json's states are the installation's dark values (infra stacks/floor, plan 035).
+  if (ground === 'dark' && BRAND.states) return { ...set, working: BRAND.states.working, thinking: BRAND.states.working, waiting: BRAND.states.needs, done: BRAND.states.done };
+  return set;
 }
 
 export function statusLabel(status: Status) {

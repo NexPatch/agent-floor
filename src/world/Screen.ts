@@ -70,18 +70,18 @@ export class Screen {
     c.fillStyle = color;
     roundRect(c, 20, 17, 20, 20, 2);
     c.fill();
-    c.font = `600 24px ${UI_FONT}`;
+    c.font = `600 24px ${UI_FONT()}`;
     c.fillStyle = TEXT;
     c.textBaseline = 'middle';
     c.fillText(fit(c, agent.tool || statusLabel(status), 300), 54, 28);
-    c.font = `500 18px ${MONO_FONT}`;
+    c.font = `500 18px ${MONO_FONT()}`;
     c.fillStyle = color;
     c.textAlign = 'right';
     c.fillText(statusLabel(status).toUpperCase(), W - 20, 28);
     c.textAlign = 'left';
 
     // Activity, large
-    c.font = `500 27px ${UI_FONT}`;
+    c.font = `500 27px ${UI_FONT()}`;
     c.fillStyle = TEXT;
     const lines = wrap(c, agent.activity || '', W - 40, 2);
     lines.forEach((l, i) => c.fillText(l, 20, 90 + i * 34));
@@ -102,7 +102,7 @@ export class Screen {
       c.globalAlpha = 1;
     } else {
       c.fillStyle = color;
-      c.font = `700 30px ${UI_FONT}`;
+      c.font = `700 30px ${UI_FONT()}`;
       c.textAlign = 'center';
       c.fillText(status === 'waiting' ? t('screen.waiting') : t('screen.error'), W / 2, top + (H - top) / 2);
       c.textAlign = 'left';
@@ -150,9 +150,9 @@ export class Screen {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillStyle = color;
-    c.font = `600 36px ${DISPLAY_FONT}`;
+    c.font = `600 36px ${DISPLAY_FONT()}`;
     c.fillText(status === 'done' ? t('screen.done') : status === 'offline' ? t('screen.offline') : t('screen.idle'), W / 2, H / 2 + 6);
-    c.font = `500 20px ${MONO_FONT}`;
+    c.font = `500 20px ${MONO_FONT()}`;
     c.fillStyle = 'rgba(229,226,225,0.55)';
     c.fillText(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), W / 2, H / 2 + 50);
     c.textAlign = 'left';
@@ -185,7 +185,7 @@ export function sideScreenMaterial(i: number) {
     // Terminal
     ctx.fillStyle = INK;
     ctx.fillRect(0, 0, 256, 160);
-    ctx.font = `600 13px ${MONO_FONT}`;
+    ctx.font = `600 13px ${MONO_FONT()}`;
     const lines = ['$ npm test', '  ✓ cart totals', '  ✓ checkout flow', '  ✓ refunds', 'Tests 48 passed', '$ git push', '$ _'];
     lines.forEach((l, i) => {
       ctx.fillStyle = l.startsWith('$') ? '#ffb59e' : l.includes('✓') ? '#22c55e' : TEXT;
