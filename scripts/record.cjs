@@ -6,6 +6,7 @@
 //   STORY=reel    FFMPEG=$(which ffmpeg) npx electron scripts/record.cjs marketing/reel.mp4
 //   STORY=trailer FFMPEG=$(which ffmpeg) npx electron scripts/record.cjs marketing/trailer.mp4
 //   STORY=showroom EVENTS=events.json FFMPEG=$(which ffmpeg) npx electron scripts/record.cjs marketing/showroom.mp4
+//   (LOOKS=showcases.json gives each figure its look from an agent manifest, plan 050)
 //
 // Needs a running floor (agent-floor start). reel and trailer use the in-browser demo agents;
 // showroom plays a real AgenticOS team run (NexPatch plan 025): EVENTS is the timeline the
@@ -169,9 +170,20 @@ function showroomStory() {
   const beats = [];
   // The team, seated before the first frame (warm-up).
   const crew = ['Leon', 'Rita', 'Cem', 'Arne', 'Kim', 'Pia'];
+  // Each figure's look (NexPatch plan 050, D353): LOOKS names an agent manifest (site-nexpatch
+  // site/agents/showcases.json); matched by name in the showroom organization. Without it the
+  // floor draws each figure from the hash of its id, as before.
+  const looks = new Map();
+  if (process.env.LOOKS) {
+    const man = JSON.parse(fs.readFileSync(path.resolve(process.env.LOOKS), 'utf8'));
+    const org = process.env.LOOKS_ORG || 'NexPatch Showroom';
+    for (const a of man.agents || []) if (a.organization === org && a.look) looks.set(a.name, a.look);
+    const missing = crew.filter((n) => !looks.has(n));
+    if (missing.length) console.warn(`[record] no look for ${missing.join(', ')} in ${process.env.LOOKS}`);
+  }
   crew.forEach((n, i) =>
     beats.push([-12 + i * 0.4, ev({ type: 'join', agent: n.toLowerCase(), name: n, role: n === 'Leon' ? 'Lead' : ROLES[n],
-      team, status: 'idle', activity: n === 'Leon' ? 'Wartet auf Anfragen' : 'Bereit' })]));
+      team, status: 'idle', activity: n === 'Leon' ? 'Wartet auf Anfragen' : 'Bereit', ...(looks.has(n) ? { look: looks.get(n) } : {}) })]));
   beats.push([-0.5, ev({ type: 'status', agent: 'leon', status: 'idle', activity: 'Wartet auf Anfragen' })]);
   for (const [t, e] of raw) {
     const who = id(e.agent);
