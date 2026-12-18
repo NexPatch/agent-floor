@@ -1,0 +1,15 @@
+{
+  "name": "@nexpatch/agent-figure",
+  "version": "0.1.0",
+  "description": "The agent figure of the NexPatch agent floor, built from a look: for the floor, videos and portraits (infra plan 050).",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./dist": "./dist/agent-figure.js"
+  },
+  "files": ["src", "dist", "README.md"],
+  "peerDependencies": {
+    "three": ">=0.170.0"
+  }
+}

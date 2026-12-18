@@ -82,3 +82,14 @@ test('sweep removes departed agents and empty teams', () => {
   assert.deepEqual(sweep(s, 1000 + 60_000), ['a']);
   assert.equal(Object.keys(s.teams).length, 0);
 });
+
+test('a look rides on the event and stays with the agent (plan 050)', () => {
+  const s = createState();
+  const look = { skin: 'tan', hair: 'dark-brown', hair_style: 'short', glasses: false, outfit: 'hoodie', colour: 'navy', trousers: 'charcoal' };
+  run(s, { type: 'join', agent: 'otto', role: 'Agent', look: { ...look, evil: '<script>', skin: 'tan' } });
+  assert.deepEqual(s.agents.otto.look, look);
+  run(s, { type: 'status', agent: 'otto', status: 'working' });
+  assert.deepEqual(s.agents.otto.look, look);
+  assert.equal(normalizeEvent({ type: 'join', agent: 'a', look: { skin: 'Not A Name' } }).look, undefined);
+  assert.equal(normalizeEvent({ type: 'join', agent: 'a', look: 'tan' }).look, undefined);
+});

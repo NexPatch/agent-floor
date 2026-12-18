@@ -1,6 +1,6 @@
 {
   "name": "agent-floor",
-  "version": "0.1.0-nexpatch.5",
+  "version": "0.1.0-nexpatch.6",
   "description": "A live 3D office for your coding agents. See every agent at its desk, what it is doing, and who it is talking to. Works with Claude Code, Codex, Cursor, or anything that can send an HTTP request.",
   "type": "module",
   "license": "MIT",
@@ -35,7 +35,7 @@
     "start": "node bin/agent-floor.mjs start --open",
     "demo": "node bin/agent-floor.mjs demo",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test test/*.test.mjs && npm run -s build:figure && node --test packages/agent-figure/test/*.test.mjs",
     "prepublishOnly": "npm run build && npm test",
     "brand:fallback": "node scripts/brand-fallback.mjs",
     "lint": "node scripts/lint-colours.mjs && node scripts/brand-fallback.mjs --check",
@@ -43,7 +43,8 @@
     "bake": "node scripts/bake-office.mjs",
     "check:hero": "node scripts/check-budget.mjs",
     "story:demo": "node scripts/demo-story.mjs",
-    "poster": "node scripts/poster.mjs"
+    "poster": "node scripts/poster.mjs",
+    "build:figure": "vite build -c packages/agent-figure/vite.config.ts"
   },
   "devDependencies": {
     "@gltf-transform/core": "4.5.1",
