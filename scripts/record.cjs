@@ -214,20 +214,32 @@ function showroomStory() {
   }
   // A slow dolly round the office (D188): the camera's goal moves a little every frame and the
   // floor's critically damped spring follows it, so the move is continuous and never cuts.
-  const office = (az, dist) =>
+  // `up` is the sine of the camera's height angle: 0.67 (about 42°) shows the room from the side,
+  // higher looks down over the room's front glass wall, so its frames don't fill the lower third
+  // while the team works (take 4 looked through the wall from about 8 s to 19 s).
+  // `push` moves the aim (and with it the camera) that far into the room, away from the wall.
+  const UP = Number(process.env.CAM_UP) || 0.88;
+  const PUSH = Number(process.env.CAM_PUSH) || 3;
+  const office = (az, dist, up = 0.67, push = 0) =>
     `(() => { __floor.autoFrame = false; const r = __floor.rooms.get('vertrieb'); if (!r) return; const t = r.center.clone(); t.y = 0.6;` +
-    ` const a = ${az} * Math.PI / 180; const p = t.clone(); p.x += Math.sin(a) * ${dist} * 0.74; p.z += Math.cos(a) * ${dist} * 0.74;` +
-    ` p.y += ${dist} * 0.67; __floor.flyTo(t, p, null); })()`;
-  const dolly = (t0, t1, az0, az1, d0, d1) => {
+    ` const a = ${az} * Math.PI / 180; t.x -= Math.sin(a) * ${push}; t.z -= Math.cos(a) * ${push};` +
+    ` const h = ${dist} * ${Math.sqrt(1 - up * up).toFixed(4)}; const p = t.clone();` +
+    ` p.x += Math.sin(a) * h; p.z += Math.cos(a) * h; p.y += ${dist} * ${up}; __floor.flyTo(t, p, null); })()`;
+  const dolly = (t0, t1, az0, az1, d0, d1, u0 = 0.67, u1 = u0, p0 = 0, p1 = p0) => {
     for (let t = t0; t <= t1 + 1e-6; t += 1 / 30) {
       const k = (t - t0) / (t1 - t0);
       const e = k * k * (3 - 2 * k);
-      beats.push([t, office(az0 + (az1 - az0) * e, d0 + (d1 - d0) * e)]);
+      beats.push([t, office(az0 + (az1 - az0) * e, d0 + (d1 - d0) * e, u0 + (u1 - u0) * e, p0 + (p1 - p0) * e)]);
     }
   };
+  const AZ = Number(process.env.CAM_AZ) || 10;
+  const WIDE = Number(process.env.CAM_WIDE) || 1.12;
   beats.push([-1.5, office(36, 22)]);
-  dolly(0, 20.4, 38, 30, 22, 19);
-  dolly(25.2, 29.4, 34, 28, 20.5, 19);
+  // The mail (to 5 s) over the side view, then up over the glass wall and into the room while
+  // the work is handed out, and the same view to Pia's review.
+  dolly(0, 6.5, 38, 34 + AZ, 22, 20 * WIDE, 0.67, UP, 0, PUSH);
+  dolly(6.5, 20.4, 34 + AZ, 30 + AZ, 20 * WIDE, 19 * WIDE, UP, UP, PUSH);
+  dolly(25.2, 29.4, 34 + AZ, 28 + AZ, 20.5 * WIDE, 19 * WIDE, UP, UP, PUSH);
   beats.push(
     [0, show('title')],
     [2.2, off('title')],
