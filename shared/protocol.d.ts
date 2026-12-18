@@ -4,7 +4,7 @@ export type EventType = 'join' | 'status' | 'tool' | 'message' | 'task' | 'leave
 /** What clients POST to /events. Only `type` and `agent` are required. */
 export interface InboundEvent {
   type: EventType;
-  agent: string | { id: string; name?: string; role?: string; source?: string };
+  agent: string | { id: string; name?: string; role?: string; source?: string; look?: Look };
   name?: string;
   role?: string;
   source?: string;
@@ -23,7 +23,22 @@ export interface InboundEvent {
   worldName?: string;
   /** Short hash of the image posted to /avatars/<agent id>: [A-Za-z0-9], up to 64. */
   avatar?: string;
+  /** How the agent's figure looks (names from @nexpatch/agent-figure); absent: from a hash of its id. */
+  look?: Look;
   ts?: number;
+}
+
+/** An agent's look in names (NexPatch plan 050, D353). Unknown names fall back to the hash look. */
+export interface Look {
+  skin?: string;
+  hair?: string;
+  hair_style?: string;
+  glasses?: boolean;
+  outfit?: string;
+  colour?: string;
+  trousers?: string;
+  prop?: string;
+  pose?: string;
 }
 
 export interface FloorEvent {
@@ -44,6 +59,7 @@ export interface FloorEvent {
   text?: string;
   task?: string;
   avatar?: string;
+  look?: Look;
   to?: string[];
 }
 
@@ -71,6 +87,7 @@ export interface Agent {
   history: HistoryEntry[];
   boundKey?: string;
   avatar?: string;
+  look?: Look;
 }
 
 export interface Team {
@@ -114,3 +131,6 @@ export function slug(value: unknown): string;
 export function normalizeEvent(raw: unknown, now?: number): FloorEvent | null;
 export function applyEvent(state: WorldState, ev: FloorEvent | null): { state: WorldState; effects: Effect[] };
 export function sweep(state: WorldState, now?: number, opts?: { offlineMs?: number; doneHelperMs?: number; staleMs?: number }): string[];
+
+/** The valid shape of a look from an inbound event, or undefined. */
+export function lookOf(raw: unknown): Look | undefined;

@@ -1,8 +1,9 @@
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Object3D, RingGeometry, Sprite, SpriteMaterial, TorusGeometry, Vector3, type Material } from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Object3D, RingGeometry, Sprite, SpriteMaterial, TorusGeometry, Vector3, type BufferGeometry, type Material } from 'three';
 import { Kit } from './kit';
 import type { Agent, Status } from '../../shared/protocol';
 import { clay, G } from './materials';
-import { looksFor, shirtFor, STATUS_COLORS, statusColors } from './palette';
+import { STATUS_COLORS, statusColors } from './palette';
+import { describeFigure, HAIR_STYLES, lookFor, type GroupName, type Shape } from '../../packages/agent-figure/src/index.ts';
 import { BRAND } from '../brand';
 import type { Seat } from './layout';
 import { makeCanvas } from './text';
@@ -63,8 +64,31 @@ function badge(kind: 'waiting' | 'error' | 'done' | 'thinking') {
 const ringGeo = new RingGeometry(0.42, 0.56, 32);
 export const RING_GEOMETRY = ringGeo;
 const selectGeo = new TorusGeometry(0.66, 0.035, 6, 48);
-const glassesGeo = new TorusGeometry(0.055, 0.012, 5, 14);
-const headbandGeo = new TorusGeometry(0.27, 0.018, 6, 20, Math.PI);
+const torusGeo = new Map<string, TorusGeometry>();
+
+/** The floor's (cached, quality-scaled) geometry for a shape of the figure package. */
+function figureGeo(s: Shape): BufferGeometry {
+  switch (s.kind) {
+    case 'box':
+      return G.box(s.w, s.h, s.d);
+    case 'rbox':
+      return G.rbox(s.w, s.h, s.d, s.r);
+    case 'sphere':
+      return G.sphere(s.r, s.ws, s.hs);
+    case 'hemi':
+      return G.hemi(s.r);
+    case 'capsule':
+      return G.capsule(s.r, s.l);
+    case 'cyl':
+      return G.cyl(s.rt, s.rb, s.h, s.s);
+    case 'torus': {
+      const key = `${s.r},${s.tube},${s.rs},${s.ts},${s.arc ?? ''}`;
+      let g = torusGeo.get(key);
+      if (!g) torusGeo.set(key, (g = new TorusGeometry(s.r, s.tube, s.rs, s.ts, s.arc)));
+      return g;
+    }
+  }
+}
 const hitGeo = new BoxGeometry(0.7, 1.7, 0.7);
 const hitMat = new MeshBasicMaterial({ visible: false });
 /** Raycasts for picking only look at this layer. */
@@ -143,66 +167,29 @@ export class Character {
 
   constructor(agent: Agent) {
     this.id = agent.id;
-    const look = looksFor(agent.id);
-    this.phase = (look.hairStyle + 1) * 1.7;
-    const shirt = clay(shirtFor(agent.role));
-    const skin = clay(look.skin, { roughness: 0.7 });
-    const hair = clay(look.hair, { roughness: 0.9 });
-    const pants = clay(look.pants);
-    const dark = clay('#1c1b1b', { roughness: 0.4 });
+    // The figure from @nexpatch/agent-figure (plan 050, D355): the agent's chosen look where
+    // it names a part (looks.toml, carried by its events), a hash of its id for the rest.
+    const look = lookFor(agent);
+    this.phase = (HAIR_STYLES.indexOf(look.hair_style) + 1) * 1.7;
+    const spec = describeFigure(look, { accent: BRAND.accent, lead: agent.role.toLowerCase() === 'lead' });
 
     // Every moving part is batched into a single mesh (colours baked into
     // vertices), so a character costs ~9 draws instead of ~35.
-    const bake = (target: Group, describe: (k: Kit) => void) => {
-      const k = new Kit();
-      describe(k);
-      target.add(k.build());
+    const groups: Record<GroupName | 'body', Group> = {
+      body: this.body, torso: this.torso, head: this.head, eyes: this.eyes, armL: this.armL, armR: this.armR,
+      legL: this.legL, legR: this.legR, shinL: this.shinL, shinR: this.shinR,
     };
-
-    // Torso: shirt capsule with a little collar of skin.
-    this.torso.position.y = 0.3;
-    bake(this.torso, (k) => {
-      k.add(G.capsule(0.2, 0.2), shirt, 0, 0, 0);
-      k.add(G.cyl(0.07, 0.08, 0.06, 12), skin, 0, 0.22, 0);
-    });
-    this.body.add(this.torso);
-
-    // Head: face, cheeks, hair, accessories. Eyes are their own mesh so they can blink.
-    this.head.position.y = 0.52;
-    bake(this.head, (k) => {
-      k.add(G.sphere(0.25), skin);
-      for (const side of [-1, 1]) k.add(G.sphere(0.035, 8, 6), clay('#f19a8a', { roughness: 0.9 }), side * 0.14, -0.06, -0.2, { sx: 1, sy: 0.6, sz: 0.4, cast: false });
-      this.addHair(k, look.hairStyle, hair, shirt);
-      if (look.glasses) this.addGlasses(k, dark);
-      if (agent.role.toLowerCase() === 'lead') this.addHeadset(k, dark);
-    });
-    this.eyes.position.set(0, 0.02, -0.228);
-    bake(this.eyes, (k) => {
-      for (const side of [-1, 1]) k.add(G.sphere(0.034, 8, 6), dark, side * 0.085, 0, 0, { cast: false });
-    });
-    this.head.add(this.eyes);
-    this.torso.add(this.head);
-
-    // Arms hang from shoulder pivots.
-    for (const [arm, side] of [[this.armL, -1], [this.armR, 1]] as const) {
-      arm.position.set(side * 0.255, 0.14, 0);
-      bake(arm, (k) => {
-        k.add(G.capsule(0.062, 0.24), shirt, 0, -0.16, 0);
-        k.add(G.sphere(0.07, 10, 8), skin, 0, -0.33, 0);
-      });
-      this.torso.add(arm);
-    }
-    // Legs: thigh pivot at the hip, shin pivot at the knee.
-    for (const [leg, shin, side] of [[this.legL, this.shinL, -1], [this.legR, this.shinR, 1]] as const) {
-      leg.position.set(side * 0.1, 0.08, 0);
-      bake(leg, (k) => k.add(G.capsule(0.078, 0.2), pants, 0, -0.14, 0));
-      shin.position.y = -0.3;
-      bake(shin, (k) => {
-        k.add(G.capsule(0.07, 0.18), pants, 0, -0.12, 0);
-        k.add(G.rbox(0.13, 0.08, 0.2, 0.035), dark, 0, -0.26, -0.04);
-      });
-      leg.add(shin);
-      this.body.add(leg);
+    for (const [name, joint] of Object.entries(spec.joints) as [GroupName, (typeof spec.joints)[GroupName]][]) {
+      const k = new Kit();
+      for (const p of spec.parts) {
+        if (p.group !== name) continue;
+        k.add(figureGeo(p.shape), clay(p.colour, p.roughness === undefined ? {} : { roughness: p.roughness }), ...p.at, {
+          rx: p.rx, ry: p.ry, rz: p.rz, sx: p.sx, sy: p.sy, sz: p.sz, cast: p.cast,
+        });
+      }
+      groups[name].add(k.build());
+      groups[name].position.set(...joint.at);
+      groups[joint.parent].add(groups[name]);
     }
 
     this.root.add(this.body);
@@ -241,34 +228,6 @@ export class Character {
     this.root.traverse((o) => {
       o.userData.agentId = agent.id;
     });
-  }
-
-  private addHair(k: Kit, style: number, hair: Material, shirt: Material) {
-    k.add(G.hemi(0.268), style === 4 ? shirt : hair, 0, 0.02, 0.02, { rx: -0.32 });
-    if (style === 1) k.add(G.sphere(0.1), hair, 0, 0.22, 0.14);
-    if (style === 2) k.add(G.rbox(0.46, 0.36, 0.16, 0.07), hair, 0, -0.1, 0.13);
-    if (style === 3) {
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        k.add(G.sphere(0.075, 8, 6), hair, Math.cos(a) * 0.12, 0.24, Math.sin(a) * 0.12 + 0.03);
-      }
-    }
-    if (style === 4) {
-      k.add(G.cyl(0.272, 0.272, 0.06, 18), hair, 0, 0.06, 0.02, { rx: -0.32 });
-      k.add(G.sphere(0.06, 8, 6), hair, 0, 0.29, 0.08);
-    }
-  }
-
-  private addGlasses(k: Kit, dark: Material) {
-    for (const side of [-1, 1]) k.add(glassesGeo, dark, side * 0.085, 0.02, -0.235, { cast: false });
-    k.add(G.box(0.06, 0.012, 0.012), dark, 0, 0.03, -0.24, { cast: false });
-  }
-
-  private addHeadset(k: Kit, dark: Material) {
-    k.add(headbandGeo, dark, 0, 0.02, 0);
-    for (const side of [-1, 1]) k.add(G.cyl(0.07, 0.07, 0.06, 12), dark, side * 0.26, 0, 0, { rz: Math.PI / 2 });
-    k.add(G.capsule(0.012, 0.16), dark, -0.2, -0.12, -0.12, { rx: 0.6, rz: 0.9 });
-    k.add(G.sphere(0.025, 8, 6), clay(BRAND.accent), -0.13, -0.17, -0.2);
   }
 
   // ---------------------------------------------------------------- commands

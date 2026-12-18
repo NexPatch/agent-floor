@@ -3,7 +3,8 @@ import { t } from '../i18n';
 import type { Agent, WorldState, WorldSummary } from '../../shared/protocol';
 import type { ConnectionMode } from '../core/store';
 import type { Anchor } from '../world/World';
-import { looksFor, shirtFor, sourceLabel, STATUS_COLORS, statusLabel, teamAccent } from '../world/palette';
+import { sourceLabel, STATUS_COLORS, statusLabel, teamAccent } from '../world/palette';
+import { lookColours, lookFor } from '../../packages/agent-figure/src/index.ts';
 import { icon } from './icons';
 import { REPO_URL } from '../config';
 import { avatarUrl } from '../core/server';
@@ -234,12 +235,12 @@ export class Hud {
     const crew = Object.values(s.agents).filter((x) => x.parent === a.id);
     const hist = [...a.history].reverse().slice(0, 7);
     const color = STATUS_COLORS[a.status];
-    const look = looksFor(a.id);
+    const look = lookColours(lookFor(a), BRAND.accent);
     const picture = a.avatar ? `<img src="${esc(avatarUrl(a.id, a.avatar))}" alt="" referrerpolicy="no-referrer" />` : '<i></i>';
 
     this.card.innerHTML = `
       <div class="card-head">
-        <span class="avatar${a.avatar ? ' has-img' : ''}" style="--shirt:${shirtFor(a.role)};--skin:${look.skin};--hair:${look.hair}" aria-hidden="true">${picture}</span>
+        <span class="avatar${a.avatar ? ' has-img' : ''}" style="--shirt:${look.outfit};--skin:${look.skin};--hair:${look.hair}" aria-hidden="true">${picture}</span>
         <div class="who">
           <h2>${esc(a.name)}</h2>
           <p>${esc(t('card.in', { role: a.role, team: team?.name || a.team }))}</p>

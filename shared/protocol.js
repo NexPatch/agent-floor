@@ -87,6 +87,7 @@ export function normalizeEvent(raw, now = Date.now()) {
     text: clip(raw.text),
     task: clip(raw.task, 120),
     avatar: typeof raw.avatar === 'string' && AVATAR_RE.test(raw.avatar) ? raw.avatar : undefined,
+    look: lookOf(raw.look ?? agentRaw.look),
     to: undefined,
     subagent: undefined,
   };
@@ -105,6 +106,24 @@ export function normalizeEvent(raw, now = Date.now()) {
   }
   for (const k of Object.keys(ev)) if (ev[k] === undefined) delete ev[k];
   return ev;
+}
+
+/**
+ * An agent's look, as names (NexPatch plan 050, D353): skin, hair, hair_style, glasses, outfit,
+ * colour, trousers, prop, pose. Only the shape is checked here; the figure package keeps the
+ * names it knows and draws the rest from the agent's hash.
+ */
+const LOOK_KEYS = ['skin', 'hair', 'hair_style', 'glasses', 'outfit', 'colour', 'trousers', 'prop', 'pose'];
+const LOOK_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
+
+export function lookOf(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out = {};
+  for (const k of LOOK_KEYS) {
+    const v = raw[k];
+    if (typeof v === 'boolean' || (typeof v === 'string' && LOOK_NAME.test(v))) out[k] = v;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 const TEAM_HUES = [212, 152, 28, 340, 262, 188, 96, 8];
@@ -147,6 +166,7 @@ function ensureAgent(state, ev, now) {
       history: [],
       boundKey: undefined,
       avatar: ev.avatar,
+      look: ev.look,
     };
   } else {
     if (ev.name) agent.name = ev.name;
@@ -155,6 +175,7 @@ function ensureAgent(state, ev, now) {
     if (ev.parent) agent.parent = ev.parent;
     if (ev.team && ev.team !== agent.team) agent.team = ev.team;
     if (ev.avatar) agent.avatar = ev.avatar;
+    if (ev.look) agent.look = ev.look;
     agent.lastSeen = now;
   }
   return agent;

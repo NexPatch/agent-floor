@@ -12,7 +12,19 @@ This is NexPatch's fork of [develop212/agent-floor](https://github.com/develop21
 - Our changes arrive on `nexpatch/*` branches through pull requests into
   `nexpatch/main`. The image is built from a reviewed commit of `nexpatch/main`.
 
-## What we changed (package version `0.1.0-nexpatch.5`)
+## What we changed (package version `0.1.0-nexpatch.6`)
+
+**Looks and the figure package** (NexPatch infra plan 050, D353, D355). The figure lives in
+`packages/agent-figure` (`@nexpatch/agent-figure`): the look vocabulary (names such as `tan`,
+`hoodie`, `navy`, never colours), `describeFigure(look)` (the figure as plain data) and
+`buildFigure(look)` (plain Three.js, for videos and portraits). `Character.ts` builds the same
+description through the floor's batching kit, so floor and video draw one figure. Events may
+carry `look` (an object of names; `shared/protocol.js` keeps only its shape, the package only
+the names it knows). An agent without a look, or a part it leaves out, is drawn from the hash
+of its id exactly as before. Outfits `hoodie` and `blazer` and the worn prop `headset` are new.
+`npm run build:figure` writes `packages/agent-figure/dist/agent-figure.js` (ES module, `three`
+external) for NexPatch/studio-templates to pin. The looks come from infra's floor stack, which
+reads site-nexpatch's `site/agents/*.json` (infra#1302).
 
 **Worlds** (`server/index.mjs`, `shared/protocol.js`). One floor per world,
 for us one per organization (NexPatch, Kanzlei Musterfrau). Events carry

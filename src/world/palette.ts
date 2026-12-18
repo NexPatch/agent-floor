@@ -172,10 +172,8 @@ export function accent() {
   return BRAND.accent;
 }
 
-/** Shirt colours: six muted, warm tones; the lead wears the accent (D193). */
-const SHIRTS = ['#5b6475', '#7a6a5d', '#4f5d56', '#8a7f72', '#3f4a5a', '#6e5a63'];
-const SKIN = ['#f1c7a5', '#e0ac85', '#c68863', '#9c6644', '#7a4a2e', '#f6d5bd', '#d9a066'];
-const HAIR = ['#1f1a17', '#3b2a20', '#6b4423', '#a5682a', '#d9b26f', '#b6b6b6', '#2f2f3a', '#7c2d12'];
+// The figures' looks (skin, hair, outfit colours, trousers) live in @nexpatch/agent-figure
+// (packages/agent-figure, plan 050): one vocabulary for the floor, videos and portraits.
 
 export function hash(value: string) {
   let h = 2166136261;
@@ -184,22 +182,6 @@ export function hash(value: string) {
     h = Math.imul(h, 16777619);
   }
   return h >>> 0;
-}
-
-export function shirtFor(role: string) {
-  const key = role.toLowerCase();
-  return key === 'lead' ? BRAND.accent : SHIRTS[hash(key) % SHIRTS.length];
-}
-
-export function looksFor(id: string) {
-  const h = hash(id);
-  return {
-    skin: SKIN[h % SKIN.length],
-    hair: HAIR[(h >>> 4) % HAIR.length],
-    hairStyle: (h >>> 8) % 5,
-    glasses: ((h >>> 12) & 7) === 0,
-    pants: ['#2b2a29', '#3b3735', '#4a3f35', '#33363d'][(h >>> 14) % 4],
-  };
 }
 
 /**
