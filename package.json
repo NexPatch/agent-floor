@@ -35,7 +35,7 @@
     "start": "node bin/agent-floor.mjs start --open",
     "demo": "node bin/agent-floor.mjs demo",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.mjs packages/agent-figure/test/*.test.ts",
+    "test": "node --test test/*.test.mjs && npm run -s build:figure && node --test packages/agent-figure/test/*.test.mjs",
     "prepublishOnly": "npm run build && npm test",
     "brand:fallback": "node scripts/brand-fallback.mjs",
     "lint": "node scripts/lint-colours.mjs && node scripts/brand-fallback.mjs --check",

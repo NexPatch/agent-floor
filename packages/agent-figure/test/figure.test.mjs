@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { colourForRole, describeFigure, hash, lookColours, lookFor, lookFromHash, parseLook } from '../src/index.ts';
-import { buildFigure } from '../src/three.ts';
+// The built module (npm run build:figure), as NexPatch/studio-templates pins it.
+import { buildFigure, colourForRole, describeFigure, hash, lookColours, lookFor, lookFromHash, parseLook } from '../dist/agent-figure.js';
 
 // The floor's palette before the package (agent-floor src/world/palette.ts, 0.1.0-nexpatch.5).
 const OLD = {
@@ -32,7 +32,7 @@ test('a chosen look wins part by part; unknown names fall back and are reported'
   const chosen = { skin: 'tan', hair: 'dark-brown', hair_style: 'short', glasses: false, outfit: 'hoodie',
     colour: 'navy', trousers: 'charcoal', prop: 'headset', pose: 'seated' };
   assert.deepEqual(lookFor({ id: 'otto', role: 'Agent', look: chosen }), chosen);
-  const problems: string[] = [];
+  const problems = [];
   const partial = parseLook({ skin: 'green', hair: 'red', shoes: 'red' }, problems);
   assert.deepEqual(partial, { hair: 'red' });
   assert.deepEqual(problems, ['skin: unknown "green"', 'shoes: not a look key']);
@@ -47,7 +47,7 @@ test('every look in the manifests is fully known', async () => {
     { skin: 'porcelain', hair: 'blue-black', hair_style: 'beanie', glasses: true, outfit: 'blazer', colour: 'accent', trousers: 'ink', prop: 'paintbrush', pose: 'presenting' },
     { skin: 'deep', hair: 'auburn', hair_style: 'curls', glasses: false, outfit: 'shirt', colour: 'sage', trousers: 'brown', prop: 'magnifier', pose: 'standing' },
   ]) {
-    const problems: string[] = [];
+    const problems = [];
     assert.deepEqual(parseLook(look, problems), look);
     assert.deepEqual(problems, []);
   }
@@ -55,7 +55,7 @@ test('every look in the manifests is fully known', async () => {
 
 test('outfits and worn props change the figure; the description is plain data', () => {
   const base = lookFromHash('otto');
-  const n = (o: object, lead = false) => describeFigure({ ...base, ...o }, { accent: '#ff571a', lead }).parts.length;
+  const n = (o, lead = false) => describeFigure({ ...base, ...o }, { accent: '#ff571a', lead }).parts.length;
   assert.ok(n({ outfit: 'hoodie' }) > n({ outfit: 'shirt' }));
   assert.ok(n({ outfit: 'blazer' }) > n({ outfit: 'shirt' }));
   assert.equal(n({ prop: 'headset' }), n({}, true));
@@ -68,9 +68,9 @@ test('outfits and worn props change the figure; the description is plain data', 
 test('buildFigure stands on the ground with every joint', () => {
   const f = buildFigure(lookFromHash('otto'), { accent: '#ff571a', detail: 2 });
   f.root.updateMatrixWorld(true);
-  for (const g of ['torso', 'head', 'eyes', 'armL', 'armR', 'legL', 'legR', 'shinL', 'shinR'] as const) assert.ok(f[g].children.length > 0, g);
+  for (const g of ['torso', 'head', 'eyes', 'armL', 'armR', 'legL', 'legR', 'shinL', 'shinR']) assert.ok(f[g].children.length > 0, g);
   let minY = Infinity;
-  f.root.traverse((o: any) => {
+  f.root.traverse((o) => {
     if (!o.isMesh) return;
     o.geometry.computeBoundingBox();
     const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
