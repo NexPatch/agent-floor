@@ -6,11 +6,11 @@
     "w": 47.8,
     "d": 31.799999999999997
   },
-  "triangles": 81277,
+  "triangles": 81781,
   "draws": 31,
   "instances": 0,
-  "pieces": 2828,
-  "bytes": 572968,
+  "pieces": 2849,
+  "bytes": 576012,
   "bakedMat": true,
-  "raw": 8637604
+  "raw": 8692056
 }

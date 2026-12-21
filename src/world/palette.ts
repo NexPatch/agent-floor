@@ -51,7 +51,7 @@ const BASE: Record<ThemeName, WorldPalette> = {
     hemiSky: '#ffffff',
     hemiGround: '#d6ccc4',
     hemiIntensity: 1.55,
-    sunColor: '#fff4e6',
+    sunColor: '#ffecd8',
     sunIntensity: 2.3,
     lampIntensity: 0.25,
     bloom: 0.12,
@@ -201,7 +201,7 @@ export function teamAccent(hue: number) {
 export function teamColor(hue: number, theme: ThemeName) {
   const p = PALETTES[theme];
   const base = theme === 'dark' ? c(p.floor).lerp(c('#ffffff'), 0.07) : c(p.floor).lerp(c('#000000'), 0.05);
-  return base.lerp(teamAccent(hue), theme === 'dark' ? 0.06 : 0.08);
+  return base.lerp(teamAccent(hue), theme === 'dark' ? 0.03 : 0.06);
 }
 
 export function sourceLabel(source: string) {
