@@ -48,6 +48,11 @@ const rippleGeo = new RingGeometry(0.5, 0.56, 48);
 const SEGMENTS = 48;
 
 interface Flight {
+  /** Seconds until the plane leaves the hand (the sender's throw, world/gesture.ts RELEASE). */
+  wait: number;
+  from: () => Vector3;
+  to: () => Vector3;
+  onLaunch?: (plane: Mesh, seconds: number) => void;
   curve: QuadraticBezierCurve3;
   plane: Mesh;
   trail: Line;
@@ -73,36 +78,64 @@ export class Courier {
   private flights: Flight[] = [];
   private ripples: Ripple[] = [];
 
-  send(from: Vector3, to: Vector3, color: string, reduced: boolean, onLand: () => void) {
-    const dist = from.distanceTo(to);
-    const mid = from.clone().lerp(to, 0.5);
-    mid.y += 0.8 + dist * 0.28;
-    const curve = new QuadraticBezierCurve3(from.clone(), mid, to.clone());
-
-    const pts = curve.getPoints(SEGMENTS);
-    const trailGeo = new BufferGeometry().setFromPoints(pts);
-    trailGeo.setDrawRange(0, 0);
+  /**
+   * Fly a plane from `from` to `to` (points, or functions read at take-off). With `delay` it waits
+   * that long first, hidden: the sender's throw reaches its release. `onLaunch` gets the plane and
+   * its flight time when it leaves, so the receiver can watch it come.
+   */
+  send(
+    from: Vector3 | (() => Vector3),
+    to: Vector3 | (() => Vector3),
+    color: string,
+    reduced: boolean,
+    onLand: () => void,
+    opts: { delay?: number; onLaunch?: (plane: Mesh, seconds: number) => void } = {},
+  ) {
+    const at = (p: Vector3 | (() => Vector3)) => (typeof p === 'function' ? p : () => p.clone());
+    const trailGeo = new BufferGeometry();
     const trailMat = new LineBasicMaterial({ color, transparent: true, opacity: 0.85, toneMapped: false });
     const trail = new Line(trailGeo, trailMat);
     const plane = Courier.lean ? new Mesh(planeGeoBothFaces, planeMatLean) : new Mesh(planeGeo, planeMat);
     plane.scale.setScalar(1.6);
     plane.castShadow = true;
-    plane.position.copy(from);
+    plane.visible = false;
     if (Courier.lean) this.root.add(plane);
     else this.root.add(trail, plane);
-
-    this.flights.push({
-      curve,
+    const flight: Flight = {
+      wait: reduced ? 0 : (opts.delay ?? 0),
+      from: at(from),
+      to: at(to),
+      onLaunch: opts.onLaunch,
+      curve: new QuadraticBezierCurve3(),
       plane,
       trail,
       trailMat,
       t: 0,
-      // Longer trips take a bit longer, but never drag.
-      duration: reduced ? 0.01 : Math.min(2.2, 0.9 + dist * 0.06),
+      duration: 0,
       landed: false,
       fade: 1,
       onLand,
-    });
+    };
+    this.flights.push(flight);
+    if (flight.wait <= 0) this.launch(flight, reduced);
+  }
+
+  /** The plane leaves the hand: its arc from here to there. */
+  private launch(f: Flight, reduced = false) {
+    const from = f.from();
+    const to = f.to();
+    const dist = from.distanceTo(to);
+    const mid = from.clone().lerp(to, 0.5);
+    mid.y += 0.8 + dist * 0.28;
+    f.curve = new QuadraticBezierCurve3(from, mid, to);
+    f.trail.geometry.setFromPoints(f.curve.getPoints(SEGMENTS));
+    f.trail.geometry.setDrawRange(0, 0);
+    f.plane.position.copy(from);
+    f.plane.visible = true;
+    // Longer trips take a bit longer, but never drag.
+    f.duration = reduced ? 0.01 : Math.min(2.2, 0.9 + dist * 0.06);
+    f.wait = 0;
+    f.onLaunch?.(f.plane, f.duration);
   }
 
   ripple(at: Vector3, color: string) {
@@ -118,6 +151,11 @@ export class Courier {
   update(dt: number) {
     const tangent = new Vector3();
     for (const f of this.flights) {
+      if (f.wait > 0) {
+        f.wait -= dt;
+        if (f.wait <= 0) this.launch(f);
+        continue;
+      }
       if (!f.landed) {
         f.t = Math.min(1, f.t + dt / f.duration);
         // Ease in-out so the plane launches and lands softly.

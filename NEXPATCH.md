@@ -12,7 +12,7 @@ This is NexPatch's fork of [develop212/agent-floor](https://github.com/develop21
 - Our changes arrive on `nexpatch/*` branches through pull requests into
   `nexpatch/main`. The image is built from a reviewed commit of `nexpatch/main`.
 
-## What we changed (package version `0.1.0-nexpatch.9`)
+## What we changed (package version `0.1.0-nexpatch.10`)
 
 **Looks and the figure package** (NexPatch infra plan 050, D353, D355). The figure lives in
 `packages/agent-figure` (`@nexpatch/agent-figure`): the look vocabulary (names such as `tan`,
@@ -84,7 +84,7 @@ joins or leaves), a character that is walking re-plans the rest of its walk from
 where it stands, through the corridor and the new door (`Character.replan`), so
 nobody walks through walls. `scripts/check-walk.cjs` checks it.
 
-**Natural walking.** The walk is worked out in `src/world/gait.ts` (plain math, tested in
+**Natural walking** (0.1.0-nexpatch.10). The walk is worked out in `src/world/gait.ts` (plain math, tested in
 `test/gait.test.mjs`) and used by `Character.ts`, so the floor, the hero and the reels move
 the same way:
 
@@ -104,7 +104,7 @@ the same way:
 - Sitting down and getting up bend at the hips; the chair takes the agent with a small give
   (a spring), and an agent leans forward before it stands up.
 
-**Natural poses.** Each arm, the torso and the head move on their own spring
+**Natural poses** (0.1.0-nexpatch.10). Each arm, the torso and the head move on their own spring
 (`Character.ts`, `motion.ts` `Spring`): a pose change runs through the body (torso slower,
 arms and head quicker, a little overshoot) instead of every part easing in at one pace. The
 seated movements come from `src/world/fidget.ts` (plain math, tested in
@@ -118,6 +118,15 @@ shows the same movements every time:
   their weight and swivel the chair a little; thinking agents tilt the head now and then.
 - Waiting agents wave, rest with the hand half up, and wave again. Talking agents move from
   one gesture to another. Breathing has its own pace per agent.
+
+**Natural hand-overs** (0.1.0-nexpatch.10). A message is thrown and caught (`src/world/gesture.ts`, plain math,
+tested in `test/gesture.test.mjs`). The sender turns to the receiver, takes the hands off the
+keys, winds up (arm back, shoulders with it) and throws: the arm whips forward on a quicker
+spring (`Spring.tune`), the body leans in and the arm follows through. The plane leaves the
+sender's hand at the release, 0.5 s after the message (`Courier.send` with `delay`, and
+`from`/`to` read at take-off). The receiver follows the plane with head and body (the head
+first and further, looking up at it), raises a hand just before it arrives, pulls it in,
+nods, and looks back at the sender. Not while walking; reduced motion launches at once.
 
 **Brand** (NexPatch plans 027 and 028, D189, D191–D195). The page wears NexPatch's
 look by default (`src/brand.ts`: name, NX mark, UI orange `#ff571a`, Space Grotesk /

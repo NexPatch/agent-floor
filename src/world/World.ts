@@ -35,6 +35,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import type { Agent, Effect, WorldState } from '../../shared/protocol';
+import { RELEASE } from './gesture';
 import { Character, findAgentId, PICK_LAYER, RING_GEOMETRY } from './Character';
 import { Crowd } from './crowd';
 import { Courier } from './Courier';
@@ -596,16 +597,23 @@ export class World {
     const from = this.agents.get(effect.from);
     const to = this.agents.get(effect.to);
     if (!from || !to) return;
-    const a = from.character.headWorld();
-    const b = to.character.headWorld();
-    from.character.lookAtWorld(b, 2.6, true);
+    // The sender turns and throws (world/gesture.ts); the plane leaves its hand at the release.
+    // The receiver watches it come, catches it, nods and looks back at the sender.
+    from.character.throwTo(to.character.headWorld());
     this.cb.onMessage(effect.from, effect.to, effect.text);
     const team = this.state?.teams[from.team];
     const color = team ? teamAccent(team.hue).getStyle() : BRAND.accent;
-    this.courier.send(a.add(new Vector3(0, 0.35, 0)), b.add(new Vector3(0, 0.35, 0)), color, this.reduced, () => {
-      to.character.lookAtWorld(from.character.headWorld(), 1.8);
-      this.courier.ripple(to.character.root.getWorldPosition(new Vector3()), color);
-    });
+    this.courier.send(
+      () => from.character.handWorld(),
+      () => to.character.headWorld().add(new Vector3(0, 0.35, 0)),
+      color,
+      this.reduced,
+      () => {
+        to.character.lookAtWorld(from.character.headWorld(), 1.8);
+        this.courier.ripple(to.character.root.getWorldPosition(new Vector3()), color);
+      },
+      { delay: RELEASE, onLaunch: (plane, seconds) => to.character.expect(() => plane.position, seconds) },
+    );
   }
 
   // ---------------------------------------------------------------- selection & camera
