@@ -10,10 +10,13 @@ import { BRAND } from '../brand';
 import type { Seat } from './layout';
 import { makeCanvas } from './text';
 import { Spring, damp, dampAngle } from './motion';
+import { allowedSpeed, gaitFor, legs, nextSpeed, roundRoute, routeLength, type Waypoint } from './gait';
 
 const SEAT_H = 0.5;
 const STAND_H = 0.78;
-const WALK_SPEED = 1.7;
+/** Walking pace (m/s); long trips are faster, up to a jog at MAX_PACE (see paceFor, gait.ts gaitFor). */
+const WALK_SPEED = 1.3;
+const MAX_PACE = 4.2;
 
 type Mode = 'walking' | 'seated' | 'leaving' | 'gone';
 
@@ -158,19 +161,33 @@ export class Character {
   private avatarSrc = '';
 
   mode: Mode = 'seated';
-  private path: Vector3[] = [];
+  /** The walk ahead, corners rounded (world/gait.ts). */
+  private path: Waypoint[] = [];
   /** Waypoints of the building route still ahead (the rest are the seat path). */
   private entryLeft = 0;
   /** The geometry the current walk was planned on, to notice a new layout. */
   routeKey = '';
-  private speed = WALK_SPEED;
+  /** The pace this walk aims for, and the speed right now (it speeds up and slows down). */
+  private cruise = WALK_SPEED;
+  private speed = 0;
+  /** Seconds left of leaning forward before standing up. */
+  private riseDelay = 0;
+  /** Where the head looks while walking: a little into the coming turn. */
+  private lookAhead = 0;
   private seat: Seat | null = null;
   get currentSeat(): Seat | null {
     return this.seat;
   }
   private status: Status = 'idle';
-  private sitAmount = 1; // 1 seated, 0 standing
+  /** 1 seated, 0 standing; a spring, so sitting down settles with a small give. */
+  private sit = new Spring(1, { response: 0.55, damping: 0.78 });
+  private get sitAmount() {
+    return this.sit.value;
+  }
+  /** Strides walked (two steps each): the legs follow it (world/gait.ts legs). */
   private walkPhase = 0;
+  /** How much of a stride shows (0 standing, 1 walking). */
+  private gaitAmount = 0;
   private blinkAt = 0;
   private lookTarget: Vector3 | null = null;
   private lookUntil = 0;
@@ -249,7 +266,7 @@ export class Character {
     this.seat = seat;
     if (instant) {
       this.mode = 'seated';
-      this.sitAmount = 1;
+      this.sit.value = this.sit.target = 1;
       this.root.position.set(seat.x, 0, seat.z);
       this.root.rotation.y = seat.yaw;
     }
@@ -261,12 +278,16 @@ export class Character {
     const [start, ...rest] = entry;
     this.root.position.set(start[0], 0, start[1]);
     this.mode = 'walking';
-    this.sitAmount = 0;
+    this.sit.value = this.sit.target = 0;
+    this.sit.velocity = 0;
+    this.speed = 0;
     this.fade.value = 0;
     this.fade.target = 1;
-    this.path = [...rest, ...seat.path].map(([x, z]) => new Vector3(x, 0, z));
+    this.setPath([...rest, ...seat.path]);
     this.entryLeft = rest.length;
-    this.speed = this.paceFor(this.path);
+    // Come in already facing the way in.
+    const first = this.path[0];
+    if (first) this.root.rotation.y = Math.atan2(-(first.x - start[0]), -(first.z - start[1]));
   }
 
   /**
@@ -296,19 +317,22 @@ export class Character {
       if (inside) route = [[here[0], front], [doorOut[0], front], ...exit];
       else route = [[here[0], doorLine[1]], ...exit.slice(2)];
     }
-    this.path = route.map(([x, z]) => new Vector3(x, 0, z));
-    this.speed = this.paceFor(this.path);
+    this.setPath(route);
   }
 
-  /** Long trips are walked briskly so arrivals never take more than ~9 s. */
-  private paceFor(path: Vector3[]) {
-    let len = 0;
-    let prev = this.root.position;
-    for (const p of path) {
-      len += prev.distanceTo(p);
-      prev = p;
-    }
-    return Math.min(4.2, Math.max(WALK_SPEED, len / 9));
+  /** Walk this route from where the agent stands, its corners rounded. */
+  private setPath(route: [number, number][]) {
+    this.path = roundRoute(this.root.position, route);
+    this.cruise = this.paceFor(this.path);
+  }
+
+  /**
+   * Long trips are taken briskly, so arrivals take about 9 s as before: above ~2 m/s the agent
+   * jogs (gait.ts gaitFor) instead of sliding its feet. Speeding up, corners and slowing down at
+   * the end cost time, so the pace aims a little under 9 s.
+   */
+  private paceFor(path: Waypoint[]) {
+    return Math.min(MAX_PACE, Math.max(WALK_SPEED, routeLength(this.root.position, path) / 7));
   }
 
   /** Stand up and walk out along `exit` (office door, corridor, front door). */
@@ -319,9 +343,10 @@ export class Character {
     this.mode = 'leaving';
     this.onGone = onGone;
     const back = this.seat ? [...this.seat.path].reverse().slice(1) : [];
-    this.path = [...back, ...exit].map(([x, z]) => new Vector3(x, 0, z));
+    // From the chair: lean forward first, then stand up.
+    if (!wasWalking && this.sitAmount > 0.5) this.riseDelay = 0.28;
+    this.setPath([...back, ...exit]);
     this.entryLeft = 0;
-    this.speed = this.paceFor(this.path);
     return wasWalking;
   }
 
@@ -368,30 +393,56 @@ export class Character {
     if (this.mode === 'gone') return;
     const now = performance.now() / 1000;
 
-    // ---- locomotion
+    // ---- locomotion (world/gait.ts): speed up, slow for corners, stop at the end
     let moving = false;
+    let moved = 0;
+    let turned = 0;
     if ((this.mode === 'walking' || this.mode === 'leaving') && this.sitAmount < 0.05) {
-      const target = this.path[0];
-      if (target) {
-        const pos = this.root.position;
-        const dx = target.x - pos.x;
-        const dz = target.z - pos.z;
-        const dist = Math.hypot(dx, dz);
-        const step = this.speed * dt;
-        if (dist <= step || dist < 0.01) {
-          pos.x = target.x;
-          pos.z = target.z;
-          this.path.shift();
-          if (this.entryLeft > 0) this.entryLeft--;
-        } else {
-          pos.x += (dx / dist) * step;
-          pos.z += (dz / dist) * step;
-          moving = true;
-          // Face the direction of travel. Forward is -Z.
-          this.root.rotation.y = dampAngle(this.root.rotation.y, Math.atan2(-dx, -dz), 12, dt);
+      const pos = this.root.position;
+      const next = this.path[0];
+      if (next) {
+        // Turn toward the way ahead before walking off (from the chair it is behind).
+        const want = Math.atan2(-(next.x - pos.x), -(next.z - pos.z));
+        const err = Math.abs(angleTo(this.root.rotation.y, want));
+        const facing = Math.min(1, Math.max(0, (Math.cos(err) - 0.2) / 0.8));
+        this.speed = nextSpeed(this.speed, allowedSpeed(pos, this.path, this.cruise) * facing, dt);
+        let step = this.speed * dt;
+        // Walk the step along the route, past as many of its points as it reaches.
+        while (step > 0 && this.path.length) {
+          const p = this.path[0];
+          const dx = p.x - pos.x;
+          const dz = p.z - pos.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist <= step || dist < 0.005) {
+            pos.x = p.x;
+            pos.z = p.z;
+            step -= dist;
+            moved += dist;
+            this.path.shift();
+            this.entryLeft = Math.max(0, this.entryLeft - p.passes);
+          } else {
+            pos.x += (dx / dist) * step;
+            pos.z += (dz / dist) * step;
+            moved += step;
+            step = 0;
+          }
         }
+        moving = moved > 1e-4;
+        // Face the way it goes (forward is -Z); the rounded route turns it gently.
+        const before = this.root.rotation.y;
+        const ahead = this.path[0] ?? next;
+        const away = Math.hypot(ahead.x - pos.x, ahead.z - pos.z) > 1e-3;
+        const dir = away ? Math.atan2(-(ahead.x - pos.x), -(ahead.z - pos.z)) : before;
+        this.root.rotation.y = dampAngle(before, dir, 9, dt);
+        turned = Math.abs(angleTo(before, this.root.rotation.y));
+        // The head looks a little further: into the next turn.
+        const far = this.path[Math.min(this.path.length - 1, 6)] ?? next;
+        const look =
+          Math.hypot(far.x - pos.x, far.z - pos.z) > 0.05 ? angleTo(this.root.rotation.y, Math.atan2(-(far.x - pos.x), -(far.z - pos.z))) : 0;
+        this.lookAhead = damp(this.lookAhead, Math.max(-0.5, Math.min(0.5, look)), 5, dt);
       }
       if (!this.path.length) {
+        this.speed = 0;
         if (this.mode === 'walking') this.mode = 'seated';
         else {
           this.fade.target = 0;
@@ -402,17 +453,22 @@ export class Character {
           }
         }
       }
-    }
+    } else this.lookAhead = damp(this.lookAhead, 0, 5, dt);
 
     // Standing up / sitting down
-    const wantSit = this.mode === 'seated' ? 1 : 0;
+    let wantSit = this.mode === 'seated' ? 1 : 0;
+    if (this.riseDelay > 0) {
+      this.riseDelay -= dt;
+      wantSit = 1;
+    }
     if (this.mode === 'seated' && this.seat) {
       // Slide onto the chair and turn to the desk.
       const pos = this.root.position;
       pos.x = damp(pos.x, this.seat.x, 10, dt);
       pos.z = damp(pos.z, this.seat.z, 10, dt);
     }
-    this.sitAmount = damp(this.sitAmount, wantSit, 7, dt);
+    this.sit.target = wantSit;
+    this.sit.update(dt);
 
     // ---- facing
     let yawTarget: number | null = null;
@@ -424,7 +480,8 @@ export class Character {
     if (yawTarget !== null) this.root.rotation.y = dampAngle(this.root.rotation.y, yawTarget, 6, dt);
 
     // ---- posture
-    const s = this.sitAmount;
+    // Seated 1, standing 0; a little past 1 while settling into the chair.
+    const s = Math.min(1.06, Math.max(0, this.sitAmount));
     const base = STAND_H + (SEAT_H - STAND_H) * s;
     this.hop.update(dt);
     const hop = Math.max(0, this.hop.value) * 0.25;
@@ -438,20 +495,39 @@ export class Character {
     const talking = now < this.gestureUntil;
     const k = reduced ? 0.25 : 1;
 
-    // Legs: bent while seated, swinging while walking.
-    this.walkPhase += moving ? dt * (6 + this.speed * 2.2) : 0;
-    const swing = moving ? Math.sin(this.walkPhase) * 0.65 : 0;
-    this.legL.rotation.x = damp(this.legL.rotation.x, s * (Math.PI / 2) + swing, 14, dt);
-    this.legR.rotation.x = damp(this.legR.rotation.x, s * (Math.PI / 2) - swing, 14, dt);
-    this.shinL.rotation.x = damp(this.shinL.rotation.x, -s * (Math.PI / 2) - (moving ? Math.max(0, -Math.sin(this.walkPhase)) * 0.7 : 0), 14, dt);
-    this.shinR.rotation.x = damp(this.shinR.rotation.x, -s * (Math.PI / 2) - (moving ? Math.max(0, Math.sin(this.walkPhase)) * 0.7 : 0), 14, dt);
-    if (moving) this.body.position.y += Math.abs(Math.sin(this.walkPhase)) * 0.04;
+    // Legs (world/gait.ts legs): the stride follows the distance walked, so a foot on the floor
+    // stays where it is. Starting and stopping blend the stride in and out; turning on the spot
+    // makes small steps.
+    const { step: stride, duty } = gaitFor(this.speed);
+    const shuffle = !moving && turned > 0.002 && s < 0.05 ? 1 : 0;
+    this.walkPhase += moved / (2 * stride) + turned * 0.35 * shuffle;
+    const amount = moving ? Math.min(1, this.speed / 0.7) : 0;
+    this.gaitAmount = damp(this.gaitAmount, Math.max(amount, shuffle * 0.45), moving ? 30 : 8, dt);
+    const a = this.gaitAmount;
+    const g = legs(this.walkPhase, stride, duty);
+    this.legL.rotation.x = s * (Math.PI / 2) + g.l.thigh * a;
+    this.legR.rotation.x = s * (Math.PI / 2) + g.r.thigh * a;
+    this.shinL.rotation.x = -s * (Math.PI / 2) - g.l.knee * a;
+    this.shinR.rotation.x = -s * (Math.PI / 2) - g.r.knee * a;
+    // The hip rides over the foot on the floor, and sways a little toward it.
+    this.body.position.y -= g.drop * a;
+    this.body.rotation.z = damp(this.body.rotation.z, Math.sin(this.walkPhase * Math.PI * 2) * 0.045 * a, 12, dt);
+    const swingL = g.l.thigh * a;
+    const swingR = g.r.thigh * a;
+    const jog = g.run * a;
 
     // Arms
     let lx = 0, rx = 0, lz = 0, rz = 0;
-    if (moving) {
-      lx = -swing * 0.8;
-      rx = swing * 0.8;
+    if (a > 0.05) {
+      // Each arm swings with the opposite leg; the springs below let it trail a little.
+      // Jogging: bigger swings, carried further forward.
+      lx = swingR * (0.95 + 0.4 * jog) + 0.06 + 0.3 * jog;
+      rx = swingL * (0.95 + 0.4 * jog) + 0.06 + 0.3 * jog;
+      lz = 0.07;
+      rz = -0.07;
+    } else if (s > 0.05 && s < 0.95) {
+      // Sitting down or getting up: hands forward, toward the desk and the chair.
+      lx = rx = 0.55 * Math.sin(Math.PI * s);
     } else if (working) {
       lx = 1.25 + Math.sin(t * 22 + this.phase) * 0.12 * k;
       rx = 1.25 + Math.sin(t * 22 + this.phase + 2.1) * 0.12 * k;
@@ -483,8 +559,15 @@ export class Character {
 
     // Torso lean: forward when typing, back when idle.
     const breathe = Math.sin(t * 1.6 + this.phase) * 0.012 * k;
-    const lean = working ? 0.16 : idle ? -0.14 : thinking ? 0.04 : 0;
-    this.torso.rotation.x = damp(this.torso.rotation.x, -lean, 6, dt);
+    let lean = working ? 0.16 : idle ? -0.14 : thinking ? 0.04 : 0;
+    // Walking: a slight lean into the walk, more when faster. Sitting down and getting up: the
+    // hips bend, most halfway. Before getting up: lean forward first.
+    lean += a * (0.05 + 0.03 * Math.min(this.speed, 2)) + 0.1 * jog;
+    lean += 0.42 * Math.sin(Math.PI * Math.min(1, s));
+    if (this.riseDelay > 0) lean = Math.max(lean, 0.3);
+    this.torso.rotation.x = damp(this.torso.rotation.x, -lean, 9, dt);
+    // Shoulders turn against the hips.
+    this.torso.rotation.y = damp(this.torso.rotation.y, (swingR - swingL) * 0.14, 12, dt);
     this.torso.scale.y = 1 + breathe;
 
     // Head: nod while typing, tilt while thinking, shake on error.
@@ -496,6 +579,7 @@ export class Character {
       hy = Math.sin(t * 0.8 + this.phase) * 0.25 * k;
     }
     if (idle) hy = Math.sin(t * 0.35 + this.phase) * 0.35 * k;
+    hy += this.lookAhead;
     if (this.shake > 0) {
       hy += Math.sin(this.shake * 30) * 0.35 * this.shake;
       this.shake = Math.max(0, this.shake - dt * 1.4);
@@ -611,4 +695,12 @@ export function findAgentId(o: Object3D | null): string | undefined {
     o = o.parent;
   }
   return undefined;
+}
+
+/** The shortest signed turn from angle `a` to angle `b`. */
+function angleTo(a: number, b: number) {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
 }

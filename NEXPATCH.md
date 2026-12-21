@@ -84,6 +84,26 @@ joins or leaves), a character that is walking re-plans the rest of its walk from
 where it stands, through the corridor and the new door (`Character.replan`), so
 nobody walks through walls. `scripts/check-walk.cjs` checks it.
 
+**Natural walking.** The walk is worked out in `src/world/gait.ts` (plain math, tested in
+`test/gait.test.mjs`) and used by `Character.ts`, so the floor, the hero and the reels move
+the same way:
+
+- Corners are short curves (at most 0.7 m before and after the corner, on its inner side);
+  each point of a route knows how fast it may be passed.
+- An agent speeds up (2.8 m/s²), slows down for corners and brakes to a stop at its chair
+  (3 m/s²) instead of starting and stopping at full pace. It turns toward the way ahead
+  before walking off, with small steps, and its head looks into the coming turn.
+- The legs follow the distance walked, and hip and knee are solved for each foot, so a foot
+  on the floor stays where it is (no sliding). The knee bends, the swinging foot lifts, the
+  hip rides over the planted foot and sways toward it, the shoulders turn against the hips
+  and the arms swing with the opposite leg.
+- For legs this short (0.56 m) walking ends at about 2 m/s, so long trips are jogged (up to
+  4.2 m/s, as before): longer steps and a moment in the air between them. Arrivals aim at
+  ~9 s as before but take a little longer, because speeding up, corners and braking cost
+  time (18 agents in six offices: median 12 s, was 9 s).
+- Sitting down and getting up bend at the hips; the chair takes the agent with a small give
+  (a spring), and an agent leans forward before it stands up.
+
 **Brand** (NexPatch plans 027 and 028, D189, D191–D195). The page wears NexPatch's
 look by default (`src/brand.ts`: name, NX mark, UI orange `#ff571a`, Space Grotesk /
 Inter / JetBrains Mono, after nexpatch.ai/design.md). An installation replaces it
