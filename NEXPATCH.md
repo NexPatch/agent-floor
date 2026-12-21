@@ -12,7 +12,7 @@ This is NexPatch's fork of [develop212/agent-floor](https://github.com/develop21
 - Our changes arrive on `nexpatch/*` branches through pull requests into
   `nexpatch/main`. The image is built from a reviewed commit of `nexpatch/main`.
 
-## What we changed (package version `0.1.0-nexpatch.6`)
+## What we changed (package version `0.1.0-nexpatch.7`)
 
 **Looks and the figure package** (NexPatch infra plan 050, D353, D355). The figure lives in
 `packages/agent-figure` (`@nexpatch/agent-figure`): the look vocabulary (names such as `tan`,
@@ -25,6 +25,18 @@ of its id exactly as before. Outfits `hoodie` and `blazer` and the worn prop `he
 `npm run build:figure` writes `packages/agent-figure/dist/agent-figure.js` (ES module, `three`
 external) for NexPatch/studio-templates to pin. The looks come from infra's floor stack, which
 reads site-nexpatch's `site/agents/*.json` (infra#1302).
+
+**Better models** (0.1.0-nexpatch.7). The figure has a face (nose, smile, brows, eyes with a
+light in them, ears), hair that starts above the brows and covers the back of the head (each
+style its own fringe, bun band, side locks, curls or beanie cuff), a collar and buttons on the
+shirt, cuffs, a hem, hips in the trousers' colour, thumbs and soled shoes; the look names did not
+change. Leaves are real leaves (`G.leaf`: pointed, folded, drooping) for the fig, snake plant,
+palm, olive tree and small plants; pots have a rim, and their soil no longer flickers through it.
+Trees are a crown of clumps on a branching trunk, bushes three clumps, the beanbag one slumped
+bag (`G.lathe`), side chairs a shell on wooden legs. Desks stand on a steel frame with a drawer
+unit and a felt screen; monitors have a thin frame, a housing and a round foot; office chairs a
+curved back on a spine. The hero's offices are baked again (`npm run bake`) and its demo posters
+redrawn; the hero stays inside its budget (about 132k triangles, 67 draws).
 
 **Worlds** (`server/index.mjs`, `shared/protocol.js`). One floor per world,
 for us one per organization (NexPatch, Kanzlei Musterfrau). Events carry

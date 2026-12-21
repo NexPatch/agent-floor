@@ -2,6 +2,7 @@ import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Object3D, RingGeometry, Sp
 import { Kit } from './kit';
 import type { Agent, Status } from '../../shared/protocol';
 import { clay, G } from './materials';
+import { seg } from './quality';
 import { STATUS_COLORS, statusColors } from './palette';
 import { describeFigure, HAIR_STYLES, lookFor, type GroupName, type Shape } from '../../packages/agent-figure/src/index.ts';
 import { BRAND } from '../brand';
@@ -78,13 +79,13 @@ function figureGeo(s: Shape): BufferGeometry {
     case 'hemi':
       return G.hemi(s.r);
     case 'capsule':
-      return G.capsule(s.r, s.l);
+      return G.capsule(s.r, s.l, s.s);
     case 'cyl':
       return G.cyl(s.rt, s.rb, s.h, s.s);
     case 'torus': {
       const key = `${s.r},${s.tube},${s.rs},${s.ts},${s.arc ?? ''}`;
       let g = torusGeo.get(key);
-      if (!g) torusGeo.set(key, (g = new TorusGeometry(s.r, s.tube, s.rs, s.ts, s.arc)));
+      if (!g) torusGeo.set(key, (g = new TorusGeometry(s.r, s.tube, seg(s.rs, 3), seg(s.ts, 6), s.arc)));
       return g;
     }
   }

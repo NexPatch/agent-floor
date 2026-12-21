@@ -56,8 +56,11 @@ test('every look in the manifests is fully known', async () => {
 test('outfits and worn props change the figure; the description is plain data', () => {
   const base = lookFromHash('otto');
   const n = (o, lead = false) => describeFigure({ ...base, ...o }, { accent: '#ff571a', lead }).parts.length;
-  assert.ok(n({ outfit: 'hoodie' }) > n({ outfit: 'shirt' }));
-  assert.ok(n({ outfit: 'blazer' }) > n({ outfit: 'shirt' }));
+  const parts = (o) => JSON.stringify(describeFigure({ ...base, ...o }, { accent: '#ff571a' }).parts);
+  // Each outfit has its own details (a shirt its collar and buttons, a hoodie its hood and pocket).
+  assert.notEqual(parts({ outfit: 'hoodie' }), parts({ outfit: 'shirt' }));
+  assert.notEqual(parts({ outfit: 'blazer' }), parts({ outfit: 'shirt' }));
+  assert.notEqual(parts({ outfit: 'blazer' }), parts({ outfit: 'hoodie' }));
   assert.equal(n({ prop: 'headset' }), n({}, true));
   assert.ok(n({ prop: 'headset' }) > n({ prop: 'notebook' }));
   const spec = describeFigure(base, { accent: '#ff571a' });

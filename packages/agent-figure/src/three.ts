@@ -30,7 +30,7 @@ export function shapeGeometry(s: Shape, detail = 1): BufferGeometry {
     case 'hemi':
       return new SphereGeometry(s.r, n(18, 6), n(8, 3), 0, Math.PI * 2, 0, Math.PI / 2);
     case 'capsule':
-      return new CapsuleGeometry(s.r, s.l, n(3, 2), n(10, 5));
+      return new CapsuleGeometry(s.r, s.l, n(s.s ? 5 : 3, 2), n(s.s ?? 10, 5));
     case 'cyl':
       return new CylinderGeometry(s.rt, s.rb, s.h, n(s.s ?? 14, 5));
     case 'torus':
