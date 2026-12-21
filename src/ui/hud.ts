@@ -33,6 +33,8 @@ interface Tag {
   root: HTMLDivElement;
   /** Last values written to the DOM, so unchanged frames cost nothing. */
   last: { t: string; o: string; z: string; near: boolean; sel: boolean };
+  /** Its size on screen at scale 1, measured now and then (declutter). */
+  size: { w: number; h: number; at: number };
   name: HTMLElement;
   role: HTMLElement;
   dot: HTMLElement;
@@ -277,10 +279,52 @@ export class Hud {
 
   // ---------------------------------------------------------------- tags & bubbles (every frame)
 
+  private frameNo = 0;
+
+  /**
+   * Name tags never cover each other: the nearest agent keeps its place, a tag that would
+   * overlap one already placed moves up above it, at most twice; in a thicker crowd the farther
+   * tag hides (hover or the team bar still names everyone). Returns each tag's lift in pixels,
+   * Infinity for hidden.
+   */
+  private declutter(anchors: Anchor[]) {
+    this.frameNo++;
+    const lifted = new Map<string, number>();
+    const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
+    const shown = anchors.filter((a) => a.visible && this.tags.has(a.id) && (a.depth < 70 || a.id === this.selected)).sort((a, b) => a.depth - b.depth);
+    for (const an of shown) {
+      const tag = this.tags.get(an.id)!;
+      // Measuring forces a layout: only every half second or so, per tag.
+      if (this.frameNo - tag.size.at > 30 || tag.size.at < 0) {
+        tag.size.w = tag.root.offsetWidth;
+        tag.size.h = tag.root.offsetHeight;
+        tag.size.at = this.frameNo;
+      }
+      const k = Math.max(0.62, Math.min(1, 16 / an.depth));
+      const w = tag.size.w * k, h = tag.size.h * k;
+      let lift = 0;
+      let free = false;
+      for (let tries = 0; tries < 3; tries++) {
+        const box = { x0: an.x - w / 2, x1: an.x + w / 2, y0: an.y - lift - h, y1: an.y - lift };
+        const hit = placed.find((p) => box.x0 < p.x1 && box.x1 > p.x0 && box.y0 < p.y1 && box.y1 > p.y0);
+        if (!hit) {
+          placed.push(box);
+          free = true;
+          break;
+        }
+        lift = an.y - hit.y0 + 2;
+      }
+      if (!free && an.id !== this.selected && an.id !== this.hovered) lifted.set(an.id, Infinity);
+      else if (lift) lifted.set(an.id, lift);
+    }
+    return lifted;
+  }
+
   frame(anchors: Anchor[]) {
     const s = this.state;
     if (!s) return;
     const seen = new Set<string>();
+    const lifted = this.declutter(anchors);
     for (const an of anchors) {
       const agent = s.agents[an.id];
       if (!agent) continue;
@@ -290,7 +334,7 @@ export class Hud {
       this.updateTag(tag, agent);
       const near = an.depth < 15 || an.id === this.hovered || an.id === this.selected;
       const sel = an.id === this.selected;
-      const show = an.visible && (an.depth < 70 || sel);
+      const show = an.visible && (an.depth < 70 || sel) && lifted.get(an.id) !== Infinity;
       const L = tag.last;
       const o = show ? '1' : '0';
       if (o !== L.o) {
@@ -300,7 +344,7 @@ export class Hud {
       }
       if (show) {
         const scale = Math.max(0.62, Math.min(1, 16 / an.depth));
-        const t = `translate3d(${an.x.toFixed(1)}px, ${an.y.toFixed(1)}px, 0) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
+        const t = `translate3d(${an.x.toFixed(1)}px, ${(an.y - (lifted.get(an.id) ?? 0)).toFixed(1)}px, 0) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
         if (t !== L.t) {
           tag.root.style.transform = t;
           L.t = t;
@@ -360,6 +404,7 @@ export class Hud {
       avatar: root.querySelector('.tag-avatar')!,
       key: '',
       last: { t: '', o: '', z: '', near: false, sel: false },
+      size: { w: 0, h: 0, at: -1 },
     };
     this.tags.set(agent.id, tag);
     return tag;

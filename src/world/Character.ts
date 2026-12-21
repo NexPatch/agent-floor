@@ -1,5 +1,6 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Object3D, RingGeometry, Sprite, SpriteMaterial, TorusGeometry, Vector3, type BufferGeometry, type Material } from 'three';
 import { Kit } from './kit';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Agent, Status } from '../../shared/protocol';
 import { clay, G } from './materials';
 import { seg } from './quality';
@@ -62,7 +63,18 @@ function badge(kind: 'waiting' | 'error' | 'done' | 'thinking') {
   return m;
 }
 
-const ringGeo = new RingGeometry(0.42, 0.56, 32);
+/**
+ * The status ring: twelve dashes, so it never reads as the solid selection ring (one accent,
+ * one meaning); it turns while the agent works or thinks, which tells those apart from waiting.
+ */
+const ringGeo = (() => {
+  const dashes = 12;
+  const parts = [];
+  for (let i = 0; i < dashes; i++) parts.push(new RingGeometry(0.44, 0.54, 4, 1, (i / dashes) * Math.PI * 2, (Math.PI * 2) / dashes - 0.16));
+  const g = mergeGeometries(parts)!;
+  for (const p of parts) p.dispose();
+  return g;
+})();
 export const RING_GEOMETRY = ringGeo;
 const selectGeo = new TorusGeometry(0.66, 0.035, 6, 48);
 const torusGeo = new Map<string, TorusGeometry>();
@@ -513,6 +525,8 @@ export class Character {
     this.selectRing.visible = sel > 0.01;
     this.selectRing.scale.setScalar(sel * (1 + Math.sin(t * 3) * 0.03 * k));
     this.statusRing.visible = this.mode !== 'leaving';
+    const spin = st === 'working' ? 0.9 : st === 'thinking' ? 0.35 : 0;
+    if (spin) (this.ringAnchor ?? this.statusRing).rotation.z += spin * k * dt;
     this.statusMat.opacity = (0.35 + (st === 'working' || st === 'waiting' ? Math.sin(t * 4) * 0.15 * k + 0.15 : 0)) * this.fade.value;
 
     // Hover: a small lift so the cursor clearly lands on someone.

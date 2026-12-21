@@ -175,11 +175,11 @@ export class TeamRoom {
       plantTall(k, w / 2 - 0.4, back + 0.45);
     }
 
-    // Lights over the pod and the lead desk.
+    // Lights over the pod and the lead desk: dark shades with the bulb showing below, never the
+    // team's colour (lit at night, a coloured or pale shade turns into a glare or an alarm).
     const cols = Math.max(1, Math.round(podW / 1.95));
-    const accentLamp = teamAccent(this.hue).getStyle();
-    for (let i = 0; i < cols; i++) pendant(k, r.podLeft + 1.95 * (i + 0.5), 0, 2.35, i % 2 ? '#22252b' : accentLamp);
-    if (r.hasLead) pendant(k, r.podLeft - 0.6, 0, 2.35, accentLamp);
+    for (let i = 0; i < cols; i++) pendant(k, r.podLeft + 1.95 * (i + 0.5), 0, 2.6, i % 2 ? '#22252b' : '#4d4845');
+    if (r.hasLead) pendant(k, r.podLeft - 0.6, 0, 2.6, '#4d4845');
     hangingPlant(k, podC + podW / 2 + 0.3, back + 1.0, 2.0);
 
     // Bins at the ends of the pod, a few small plants.
@@ -226,7 +226,7 @@ export class TeamRoom {
     const night = theme === 'dark';
     this.carpetMat.color.copy(teamColor(this.hue, theme));
     // The rug: the team's colour, subdued, as the office's one coloured edge (D193).
-    this.rugMat.color.copy(teamColor(this.hue, theme)).lerp(teamAccent(this.hue), night ? 0.12 : 0.16);
+    this.rugMat.color.copy(teamColor(this.hue, theme)).lerp(teamAccent(this.hue), night ? 0.05 : 0.1);
     this.signKey = '';
     this.boardKey = '';
   }

@@ -66,8 +66,8 @@ export function setNightGlow(night: boolean) {
     m.color.set(c);
     if (night) m.color.multiplyScalar(2.4);
   }
-  vendGlow.color.set('#dff3ff');
-  if (night) vendGlow.color.multiplyScalar(1.6);
+  // Under bloom a bright panel swallows the machine: at night it glows, it does not shine.
+  vendGlow.color.set(night ? '#b9cdd8' : '#dff3ff');
   glassMat.opacity = night ? 0.14 : 0.2;
 }
 
@@ -366,6 +366,8 @@ export function floorLamp(k: Kit, x: number, z: number) {
 
 export function pendant(k: Kit, x: number, z: number, y = 2.35, color = '#22252b') {
   k.add(G.cyl(0.006, 0.006, 3.2 - y, 4), M.black(), x, (3.2 + y) / 2 + 0.1, z, { cast: false });
+  // The ceiling plate the cord hangs from, so it does not end in the air.
+  k.add(G.cyl(0.07, 0.07, 0.03, 12), M.black(), x, 3.3, z, { cast: false });
   k.add(G.hemi(0.22), clay(color, { roughness: 0.5 }), x, y, z, { cast: false });
   k.add(G.sphere(0.07, 10, 8), bulbMat, x, y - 0.02, z, { cast: false });
 }

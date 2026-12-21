@@ -33,6 +33,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import type { Agent, Effect, WorldState } from '../../shared/protocol';
 import { Character, findAgentId, PICK_LAYER, RING_GEOMETRY } from './Character';
 import { Crowd } from './crowd';
@@ -114,6 +115,10 @@ export class World {
   /** Post-processing only while bloom runs (dark theme) or for recordings (plan 043, D299). */
   private composer: EffectComposer | null = null;
   private bloom: UnrealBloomPass | null = null;
+  /** Ambient occlusion: soft shade where things meet, in the app (not the hero), day and night. */
+  private ao: GTAOPass | null = null;
+  /** Off for good once the device proves too slow for it (adaptResolution). */
+  private aoAllowed = true;
   private bloomStrength = 0.2;
   private hemi = new HemisphereLight();
   private sun = new DirectionalLight();
@@ -208,7 +213,7 @@ export class World {
     // The hero's night is its lamps' own glow: six point lights in every shader cost compile
     // time and fill rate a hero cannot spend (D297).
     for (let i = 0; i < (this.hero ? 0 : 6); i++) {
-      const l = new PointLight('#ffd9b8', 0, 14, 1.6);
+      const l = new PointLight('#ffe8d2', 0, 14, 1.6);
       l.position.set(0, -50, 0);
       this.nightLights.push(l);
       this.scene.add(l);
@@ -284,6 +289,13 @@ export class World {
     const rt = new WebGLRenderTarget(size.x || 1, size.y || 1, { type: HalfFloatType, samples });
     this.composer = new EffectComposer(this.renderer, rt);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
+    if (!this.hero) {
+      this.ao = new GTAOPass(this.scene, this.camera, this.size.w, this.size.h);
+      this.ao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.5, thickness: 1, scale: 1, samples: 12 });
+      this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+      this.ao.blendIntensity = 0.85;
+      this.composer.addPass(this.ao);
+    }
     this.bloom = new UnrealBloomPass(new Vector2(1, 1), this.bloomStrength, 0.55, 1.02);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
@@ -722,6 +734,20 @@ export class World {
     this.flight = { target, position, follow };
   }
 
+  /**
+   * The outdoors fades into the sky just beyond the building, wherever the camera is, so the
+   * overview shows the office and not a field of lawn; the building itself stays clear.
+   */
+  private fitFog() {
+    const fog = this.scene.fog as Fog | null;
+    if (!fog) return;
+    const b = this.footprint();
+    const reach = Math.hypot(b.w, b.d) / 2;
+    const d = this.camera.position.distanceTo(this.controls.target);
+    fog.near = d + reach * 0.25;
+    fog.far = d + reach * 1.15 + 8;
+  }
+
   private updateCamera(dt: number) {
     if (this.flight) {
       const { target, position } = this.flight;
@@ -769,7 +795,8 @@ export class World {
     cam.far = 120;
     cam.updateProjectionMatrix();
     this.sun.target.position.set(b.cx, 0, b.cz);
-    this.sun.position.set(b.cx + 16, 28, b.cz + 12);
+    // Low and from the side: longer shadows that sit things on the floor.
+    this.sun.position.set(b.cx + 22, 19, b.cz + 11);
   }
 
   // ---------------------------------------------------------------- pointer
@@ -891,6 +918,7 @@ export class World {
     this.building.tick(dt, this.camera);
     this.courier.update(dt);
     this.updateCamera(dt);
+    this.fitFog();
     this.frameNo++;
     // Recordings refresh shadows every frame so moving shadows never step.
     if (this.shadowDirty || this.lockResolution || this.frameNo % 4 === 0) {
@@ -907,9 +935,10 @@ export class World {
       this.scene.updateMatrixWorld();
       this.crowd.update();
     }
-    if ((dark && !this.hero) || this.lockResolution) {
+    if ((!this.hero && (dark || this.aoAllowed)) || this.lockResolution) {
       const post = this.post();
       this.bloom!.enabled = dark;
+      if (this.ao) this.ao.enabled = this.aoAllowed;
       post.render();
     }
     else this.renderer.render(this.scene, this.camera);
@@ -992,6 +1021,14 @@ export class World {
     let next = this.pixelRatio;
     const now = performance.now();
     if (now - this.lastStep < 4000) return;
+    // Too slow: the ambient occlusion goes first (and stays off), then the resolution steps.
+    if (this.slowFrames > 90 && this.aoAllowed) {
+      this.aoAllowed = false;
+      this.slowFrames = 0;
+      this.fastFrames = 0;
+      this.lastStep = now;
+      return;
+    }
     if (this.slowFrames > 90) next = Math.max(0.75, this.pixelRatio - 0.25);
     else if (this.fastFrames > 600 && this.pixelRatio < cap) next = Math.min(cap, this.pixelRatio + 0.25);
     if (this.slowFrames > 90 || this.fastFrames > 600) {
@@ -1021,6 +1058,7 @@ export class World {
     }
     this.renderer.setSize(w, h);
     this.composer?.setSize(w, h);
+    this.ao?.setSize(w, h);
     this.bloom?.setSize(w, h);
   }
 }
