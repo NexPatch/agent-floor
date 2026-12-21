@@ -11,6 +11,7 @@ import type { Seat } from './layout';
 import { makeCanvas } from './text';
 import { Spring, damp, dampAngle } from './motion';
 import { Bouts, Glance, Typist, random, seedOf } from './fidget';
+import { THROW_END, catchPose, nod, throwPose } from './gesture';
 import { allowedSpeed, gaitFor, legs, nextSpeed, roundRoute, routeLength, type Waypoint } from './gait';
 
 const SEAT_H = 0.5;
@@ -193,6 +194,11 @@ export class Character {
   private lookTarget: Vector3 | null = null;
   private lookUntil = 0;
   private gestureUntil = 0;
+  /** Hand-overs (world/gesture.ts): when this agent began a throw, and when a plane lands with it. */
+  private throwStart = -Infinity;
+  private landAt = -Infinity;
+  /** Where an incoming plane is, while it flies: the head and body follow it. */
+  private track: (() => Vector3) | null = null;
   private phase: number;
 
   // ---- seated movements (world/fidget.ts), each agent with its own random numbers
@@ -394,6 +400,23 @@ export class Character {
   }
 
   /** Turn to face a world-space point for a moment (talking / listening). */
+  /** Throw a paper plane toward a world-space point (world/gesture.ts throwPose). */
+  throwTo(point: Vector3) {
+    this.lookAtWorld(point, THROW_END + 0.6);
+    this.throwStart = performance.now() / 1000;
+  }
+
+  /** A plane is on its way: follow it (`track` gives where it is) and catch it in `seconds`. */
+  expect(track: () => Vector3, seconds: number) {
+    this.track = track;
+    this.landAt = performance.now() / 1000 + seconds;
+  }
+
+  /** Where the right hand is, in world space: the plane leaves from here. */
+  handWorld(out = new Vector3()) {
+    return this.armR.localToWorld(out.set(0, -0.33, 0));
+  }
+
   lookAtWorld(point: Vector3, seconds = 2.4, gesture = false) {
     this.lookTarget = point.clone();
     this.lookUntil = performance.now() / 1000 + seconds;
@@ -518,9 +541,20 @@ export class Character {
     // Idle in the chair: a slow swivel now and then.
     const lazy = this.status === 'idle' || this.status === 'done';
     if (this.mode === 'seated' && this.seat) yawTarget = this.seat.yaw + (lazy ? this.swivel.value * (reduced ? 0.25 : 1) : 0);
-    if (this.lookTarget && now < this.lookUntil && this.mode === 'seated') {
-      const p = this.root.parent ? this.root.parent.worldToLocal(this.lookTarget.clone()) : this.lookTarget;
-      yawTarget = Math.atan2(-(p.x - this.root.position.x), -(p.z - this.root.position.z));
+    // Something to look at: a plane coming in, or someone (talking, a hand-over). The head turns
+    // first and further, the body follows (headTurn below).
+    const watching = this.track && now < this.landAt + 0.1 ? this.track() : null;
+    if (!watching && this.track && now >= this.landAt + 0.1) this.track = null;
+    const sight = watching ?? (this.lookTarget && now < this.lookUntil ? this.lookTarget : null);
+    let headTurn = 0;
+    let headUp = 0;
+    if (sight && this.mode === 'seated') {
+      const p = this.root.parent ? this.root.parent.worldToLocal(sight.clone()) : sight;
+      const dx = p.x - this.root.position.x, dz = p.z - this.root.position.z;
+      yawTarget = Math.atan2(-dx, -dz);
+      headTurn = Math.max(-0.6, Math.min(0.6, angleTo(this.root.rotation.y, yawTarget) * 0.6));
+      // Up at a plane in the air; level at a head across the room.
+      headUp = Math.max(-0.3, Math.min(0.45, Math.atan2(p.y - 1.4, Math.hypot(dx, dz)) * 0.7));
     }
     if (yawTarget !== null) this.root.rotation.y = dampAngle(this.root.rotation.y, yawTarget, 6, dt);
 
@@ -628,6 +662,16 @@ export class Character {
       j.target = v;
       return j.update(dt);
     };
+    // Hand-overs (world/gesture.ts): a throw, or a catch, takes over the right arm and adds to
+    // the torso. Not while walking: the legs and arms are busy.
+    const hand = a > 0.05 ? null : (throwPose(now - this.throwStart) ?? catchPose(this.landAt - now));
+    if (hand) {
+      rx = hand.rx;
+      rz = hand.rz;
+      tapR = 0;
+    }
+    if (hand?.snap) this.armRx.tune(0.11, 0.7);
+    else this.armRx.tune(0.26, 0.72);
     this.armL.rotation.x = to(this.armLx, lx) + tapL;
     this.armR.rotation.x = to(this.armRx, rx) + tapR;
     this.armL.rotation.z = to(this.armLz, lz);
@@ -640,12 +684,13 @@ export class Character {
     // hips bend, most halfway. Before getting up: lean forward first.
     lean += a * (0.05 + 0.03 * Math.min(this.speed, 2)) + 0.1 * jog;
     lean += 0.42 * Math.sin(Math.PI * Math.min(1, s));
+    if (hand) lean += hand.lean;
     if (this.riseDelay > 0) lean = Math.max(lean, 0.3);
     this.torso.rotation.x = to(this.torsoX, -lean);
     // Idle: the weight moves from one side to the other now and then.
     this.torso.rotation.z = to(this.torsoZ, idle ? shift * r : 0);
     // Shoulders turn against the hips.
-    this.torso.rotation.y = damp(this.torso.rotation.y, (swingR - swingL) * 0.14, 12, dt);
+    this.torso.rotation.y = damp(this.torso.rotation.y, (swingR - swingL) * 0.14 + (hand ? hand.twist : 0), 12, dt);
     this.torso.scale.y = 1 + breathe;
 
     // Head: reading the screen while working, a tilt while thinking, looking around when idle,
@@ -665,6 +710,13 @@ export class Character {
       hy = lky * r;
     }
     hy += this.lookAhead;
+    // Looking at something: the head leads the body's turn and looks up at a plane; after a
+    // catch, a nod.
+    if (headTurn || headUp) {
+      hy = hy * 0.3 + headTurn;
+      hx = hx * 0.3 + headUp;
+    }
+    hx -= nod(now - this.landAt) * r;
     let shake = 0;
     if (this.shake > 0) {
       shake = Math.sin(this.shake * 30) * 0.35 * this.shake;

@@ -119,6 +119,15 @@ shows the same movements every time:
 - Waiting agents wave, rest with the hand half up, and wave again. Talking agents move from
   one gesture to another. Breathing has its own pace per agent.
 
+**Natural hand-overs.** A message is thrown and caught (`src/world/gesture.ts`, plain math,
+tested in `test/gesture.test.mjs`). The sender turns to the receiver, takes the hands off the
+keys, winds up (arm back, shoulders with it) and throws: the arm whips forward on a quicker
+spring (`Spring.tune`), the body leans in and the arm follows through. The plane leaves the
+sender's hand at the release, 0.5 s after the message (`Courier.send` with `delay`, and
+`from`/`to` read at take-off). The receiver follows the plane with head and body (the head
+first and further, looking up at it), raises a hand just before it arrives, pulls it in,
+nods, and looks back at the sender. Not while walking; reduced motion launches at once.
+
 **Brand** (NexPatch plans 027 and 028, D189, D191–D195). The page wears NexPatch's
 look by default (`src/brand.ts`: name, NX mark, UI orange `#ff571a`, Space Grotesk /
 Inter / JetBrains Mono, after nexpatch.ai/design.md). An installation replaces it

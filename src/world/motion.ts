@@ -18,6 +18,12 @@ export class Spring {
     this.dampingCoef = (4 * Math.PI * damping) / response;
   }
 
+  /** Change how quickly it moves (same parameters as the constructor); it keeps its value and velocity. */
+  tune(response: number, damping: number) {
+    this.stiffness = Math.pow((2 * Math.PI) / response, 2);
+    this.dampingCoef = (4 * Math.PI * damping) / response;
+  }
+
   update(dt: number) {
     // Sub-step for stability on long frames.
     const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
