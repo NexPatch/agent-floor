@@ -12,7 +12,7 @@ This is NexPatch's fork of [develop212/agent-floor](https://github.com/develop21
 - Our changes arrive on `nexpatch/*` branches through pull requests into
   `nexpatch/main`. The image is built from a reviewed commit of `nexpatch/main`.
 
-## What we changed (package version `0.1.0-nexpatch.8`)
+## What we changed (package version `0.1.0-nexpatch.9`)
 
 **Looks and the figure package** (NexPatch infra plan 050, D353, D355). The figure lives in
 `packages/agent-figure` (`@nexpatch/agent-figure`): the look vocabulary (names such as `tan`,
@@ -38,12 +38,13 @@ unit and a felt screen; monitors have a thin frame, a housing and a round foot; 
 curved back on a spine. The hero's offices are baked again (`npm run bake`) and its demo posters
 redrawn; the hero stays inside its budget (about 132k triangles, 67 draws).
 
-**Calmer style** (0.1.0-nexpatch.8). One accent, one meaning: lamp shades are dark (never the
+**Calmer style** (0.1.0-nexpatch.9). One accent, one meaning: lamp shades are dark (never the
 team's colour, which lit at night turned an office into an alarm) and lamps hang from a ceiling
 plate; the team's colour stays on the office's edge and, faintly, its rug. The status ring is
 dashed and turns while the agent works or thinks, so only the selection is a solid ring (the
 state colours still come from the brand kit). Daylight has ambient occlusion (`GTAOPass`, the app
-only, dropped first when frames get slow) and a lower, warmer sun; the outdoors fades into the
+only; never on a software renderer such as CI's SwiftShader, and dropped first after 1.5 s of
+slow frames) and a lower, warmer sun; the outdoors fades into the
 sky beyond the building wherever the camera is (`fitFog`). The vending machine glows instead of
 shining at night. Name tags never cover each other: the nearest keeps its place, the next moves
 up, at most twice, else it hides until hovered (`hud.declutter`).

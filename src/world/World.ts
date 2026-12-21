@@ -117,8 +117,13 @@ export class World {
   private bloom: UnrealBloomPass | null = null;
   /** Ambient occlusion: soft shade where things meet, in the app (not the hero), day and night. */
   private ao: GTAOPass | null = null;
-  /** Off for good once the device proves too slow for it (adaptResolution). */
+  /**
+   * Off for good once the device proves too slow for it (adaptResolution), and from the start
+   * on a software renderer (SwiftShader, llvmpipe: no GPU, as in CI's design check).
+   */
   private aoAllowed = true;
+  /** Seconds of slow frames while the occlusion is on. */
+  private aoSlow = 0;
   private bloomStrength = 0.2;
   private hemi = new HemisphereLight();
   private sun = new DirectionalLight();
@@ -200,6 +205,10 @@ export class World {
     // Count draws across every post-processing pass, not just the last one.
     this.renderer.info.autoReset = false;
     container.appendChild(this.renderer.domElement);
+    const gl = this.renderer.getContext();
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    if (/swiftshader|llvmpipe|software|basic render/i.test(gpu)) this.aoAllowed = false;
 
     // Lights: soft sky fill plus one sun for shadows.
     this.scene.add(this.hemi);
@@ -1016,13 +1025,15 @@ export class World {
   private lastStep = 0;
   private adaptResolution(dt: number) {
     if (dt > 1 / 40) this.slowFrames++;
+    if (this.aoAllowed && dt > 1 / 40) this.aoSlow += Math.min(dt, 0.5);
     else if (dt < 1 / 55) this.fastFrames++;
     const cap = Math.min(devicePixelRatio, this.pixelCap);
     let next = this.pixelRatio;
     const now = performance.now();
     if (now - this.lastStep < 4000) return;
-    // Too slow: the ambient occlusion goes first (and stays off), then the resolution steps.
-    if (this.slowFrames > 90 && this.aoAllowed) {
+    // Too slow: the ambient occlusion goes first (and stays off) after 1.5 s of slow frames
+    // (time, not frames: a very slow device must not wait minutes), then the resolution steps.
+    if (this.aoSlow > 1.5 && this.aoAllowed) {
       this.aoAllowed = false;
       this.slowFrames = 0;
       this.fastFrames = 0;
