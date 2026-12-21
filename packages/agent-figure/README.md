@@ -33,3 +33,16 @@ place a hand.
 **Pinning.** `npm run build:figure` in the agent-floor repository writes
 `dist/agent-figure.js` (ES module, `three` left external). NexPatch/studio-templates
 pins that file with its version and SHA-256, as it pins the brand files.
+
+**Portraits.** `npm run portraits` draws each agent's face from a manifest
+(`agents.json`): head and shoulders in a pastel disc of its colour, 512x512 PNG,
+transparent outside, as AgenticOS's faces want it (D359). It needs Chrome.
+
+```bash
+npm run portraits -- --manifest ../site-nexpatch/site/agents/agents.json \
+  --out ../site-nexpatch/site/agenticos --sheet faces.png
+```
+
+`--only otto,iris` draws some of them; `--sheet` puts all faces with their names,
+also at 56, 32 and 24 px, into one picture for the sign-off (D360). Run it again
+in the pull request that changes a look.
