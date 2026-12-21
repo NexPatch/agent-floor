@@ -109,34 +109,44 @@ const pick = <T,>(list: T[]) => list[Math.floor(rand() * list.length)];
 export function plantTall(k: Kit, x: number, z: number, variant = Math.floor(rand() * 4)) {
   k.push(x, 0, z, rand() * Math.PI);
   const potM = variant % 2 ? M.pot() : M.terracotta();
-  k.add(G.cyl(0.24, 0.18, 0.5, 20), potM, 0, 0.25, 0);
-  k.add(G.cyl(0.21, 0.21, 0.02, 20), M.soil(), 0, 0.49, 0, { cast: false });
+  k.add(G.cyl(0.23, 0.17, 0.46, 20), potM, 0, 0.23, 0);
+  k.add(G.torus(0.225, 0.022), potM, 0, 0.47, 0, { rx: Math.PI / 2 });
+  k.add(G.cyl(0.21, 0.21, 0.02, 20), M.soil(), 0, 0.465, 0, { cast: false });
   if (variant === 0) {
-    // Fiddle-leaf fig: a stem with big flat leaves.
-    k.add(G.cyl(0.025, 0.03, 1.1, 8), M.woodDark(), 0, 1.0, 0);
-    for (let i = 0; i < 9; i++) {
-      const a = i * 2.3;
-      const y = 0.9 + i * 0.11;
-      k.add(G.sphere(0.16, 12, 8), i % 2 ? M.leaf() : M.leafDark(), Math.cos(a) * 0.18, y, Math.sin(a) * 0.18, { sx: 1, sy: 0.4, sz: 1.5, ry: -a, rx: 0.5 });
+    // Fiddle-leaf fig: a stem with big leaves in a spiral, smaller towards the top.
+    k.add(G.cyl(0.02, 0.03, 1.2, 8), M.woodDark(), 0, 1.05, 0);
+    for (let i = 0; i < 13; i++) {
+      const s = 1.1 - i * 0.045;
+      k.add(G.leaf(0.34, 0.42, 0.1), i % 3 ? M.leaf() : M.leafDark(), 0, 0.82 + i * 0.07, 0, { sx: s, sy: s, sz: s, ry: i * 2.4, rx: 0 });
     }
+    k.add(G.leaf(0.34, 0.42, 0.1), M.leafLight(), 0, 1.62, 0, { sx: 0.5, sy: 0.5, sz: 0.6, rx: -1.2 });
   } else if (variant === 1) {
-    // Snake plant: upright blades.
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
-      const h = 0.6 + rand() * 0.45;
-      k.add(G.rbox(0.07, h, 0.02, 0.01), i % 2 ? M.leafDark() : M.leaf(), Math.cos(a) * 0.08, 0.5 + h / 2, Math.sin(a) * 0.08, { ry: a, rz: Math.cos(a) * 0.15, rx: Math.sin(a) * 0.15 });
+    // Snake plant: upright pointed blades.
+    for (let i = 0; i < 11; i++) {
+      const a = i * 2.4;
+      const h = 0.65 + rand() * 0.5;
+      const out = 0.03 + (i / 11) * 0.09;
+      // Out of the pot, leaning a little away from the middle.
+      k.push(Math.sin(a) * out, 0.46, Math.cos(a) * out, a);
+      k.add(G.leaf(0.13, 1, 0.06), [M.leafDark(), M.leaf(), M.leafLight()][i % 5 === 4 ? 2 : i % 2], 0, 0, 0, { rx: -Math.PI / 2 + 0.12 + out, sz: h });
+      k.pop();
     }
   } else if (variant === 2) {
-    // Round topiary.
-    k.add(G.cyl(0.03, 0.03, 0.5, 8), M.woodDark(), 0, 0.75, 0);
-    k.add(G.sphere(0.36, 18, 12), M.leaf(), 0, 1.2, 0);
-    k.add(G.sphere(0.2, 14, 10), M.leafLight(), 0.16, 1.36, 0.1);
+    // Olive tree: a thin trunk and a loose crown.
+    k.add(G.cyl(0.022, 0.035, 0.65, 8), M.woodDark(), 0, 0.78, 0);
+    k.add(G.sphere(0.27, 14, 10), M.leaf(), 0, 1.22, 0, { sy: 0.9 });
+    k.add(G.sphere(0.2, 12, 8), M.leafDark(), -0.17, 1.12, 0.08);
+    k.add(G.sphere(0.19, 12, 8), M.leafLight(), 0.13, 1.4, 0.06);
+    k.add(G.sphere(0.17, 12, 8), M.leaf(), 0.16, 1.14, -0.13);
   } else {
-    // Palm: drooping fronds.
-    k.add(G.cyl(0.035, 0.05, 0.9, 8), M.woodDark(), 0, 0.92, 0);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      k.add(G.capsule(0.06, 0.6), i % 2 ? M.leaf() : M.leafLight(), Math.cos(a) * 0.3, 1.32, Math.sin(a) * 0.3, { ry: -a, rz: 1.15, sz: 0.3 });
+    // Palm: long arching fronds, the young ones upright.
+    k.add(G.cyl(0.03, 0.05, 0.75, 8), M.woodDark(), 0, 0.82, 0);
+    for (let i = 0; i < 12; i++) {
+      const young = i >= 8;
+      const s = young ? 0.75 : 1;
+      k.push(0, 1.18, 0, i * 2.4);
+      k.add(G.leaf(0.17, 0.72, 0.5), i % 2 ? M.leaf() : M.leafLight(), 0, 0, 0, { rx: young ? -1 : -0.45, sx: s, sy: s, sz: s });
+      k.pop();
     }
   }
   k.pop();
@@ -144,14 +154,15 @@ export function plantTall(k: Kit, x: number, z: number, variant = Math.floor(ran
 
 export function plantSmall(k: Kit, x: number, y: number, z: number) {
   k.push(x, y, z, rand() * 3);
-  k.add(G.cyl(0.07, 0.055, 0.12, 14), rand() > 0.5 ? M.pot() : M.terracotta(), 0, 0.06, 0);
+  const potM = rand() > 0.5 ? M.pot() : M.terracotta();
+  k.add(G.cyl(0.07, 0.055, 0.12, 14), potM, 0, 0.06, 0);
   if (rand() > 0.5) {
-    k.add(G.sphere(0.09, 12, 8), M.leaf(), 0, 0.17, 0);
-    k.add(G.sphere(0.06, 10, 8), M.leafLight(), 0.05, 0.22, 0.02);
+    for (let i = 0; i < 7; i++) k.add(G.leaf(0.075, 0.15, 0.05), i % 3 ? M.leaf() : M.leafLight(), 0, 0.11 + i * 0.012, 0, { ry: i * 2.4 });
   } else {
-    // Cactus
+    // Cactus with a flower
     k.add(G.capsule(0.04, 0.12), M.leafDark(), 0, 0.2, 0);
     k.add(G.capsule(0.022, 0.05), M.leafDark(), 0.05, 0.22, 0, { rz: -0.9 });
+    k.add(G.sphere(0.018, 8, 6), clay('#f19a8a'), 0, 0.305, 0, { cast: false });
   }
   k.pop();
 }
@@ -161,7 +172,7 @@ export function hangingPlant(k: Kit, x: number, y: number, z: number) {
   k.add(G.cyl(0.13, 0.09, 0.14, 14), M.white(), x, y, z);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    k.add(G.capsule(0.035, 0.25), i % 2 ? M.leaf() : M.leafLight(), x + Math.cos(a) * 0.12, y - 0.12, z + Math.sin(a) * 0.12, { rz: Math.cos(a) * 0.4, rx: -Math.sin(a) * 0.4 });
+    k.add(G.leaf(0.11, 0.3, 0.3), i % 2 ? M.leaf() : M.leafLight(), x, y + 0.06, z, { ry: a });
   }
 }
 
@@ -270,12 +281,14 @@ export function armchair(k: Kit, x: number, z: number, ry: number, color = pick(
   k.pop();
 }
 
-export function chair(k: Kit, x: number, z: number, ry: number, color = '#2d3340') {
+export function chair(k: Kit, x: number, z: number, ry: number, color = '#3b3735') {
+  // A moulded shell on splayed wooden legs.
   k.push(x, 0, z, ry);
   const c = clay(color);
-  k.add(G.rbox(0.42, 0.05, 0.42, 0.02), c, 0, 0.46, 0);
-  k.add(G.rbox(0.42, 0.36, 0.04, 0.02), c, 0, 0.7, -0.19, { rx: -0.08 });
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.add(G.cyl(0.015, 0.015, 0.46, 6), M.steel(), sx * 0.18, 0.23, sz * 0.18);
+  k.add(G.rbox(0.44, 0.05, 0.42, 0.024), c, 0, 0.46, 0);
+  k.add(G.rbox(0.42, 0.34, 0.045, 0.022), c, 0, 0.68, -0.21, { rx: -0.16 });
+  k.add(G.rbox(0.38, 0.12, 0.05, 0.022), c, 0, 0.51, -0.185, { rx: -0.55 });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.add(G.cyl(0.018, 0.012, 0.46, 6), M.wood(), sx * 0.185, 0.225, sz * 0.175, { rz: sx * 0.09, rx: -sz * 0.09 });
   k.pop();
 }
 
@@ -287,8 +300,9 @@ export function stool(k: Kit, x: number, z: number) {
 }
 
 export function beanbag(k: Kit, x: number, z: number, color = pick(FABRICS)) {
-  k.add(G.sphere(0.42, 18, 12), clay(color, { roughness: 1 }), x, 0.24, z, { sy: 0.6 });
-  k.add(G.sphere(0.3, 14, 10), clay(color, { roughness: 1 }), x, 0.4, z - 0.16, { sy: 0.7 });
+  // One slumped bag: heavy at the floor, its top leaning back.
+  const bag = G.lathe('beanbag', [[0, 0], [0.36, 0.01], [0.45, 0.08], [0.46, 0.17], [0.4, 0.3], [0.3, 0.43], [0.19, 0.55], [0.09, 0.62], [0.045, 0.65], [0.05, 0.69], [0, 0.7]]);
+  k.add(bag, clay(color, { roughness: 1 }), x, 0.01, z, { sz: 1.08, rx: -0.09 });
 }
 
 // ---------------------------------------------------------------- tables
@@ -519,7 +533,7 @@ export function receptionDesk(k: Kit, x: number, z: number, ry: number, w = 2.8)
   k.add(G.rbox(0.5, 0.32, 0.03, 0.01), M.black(), -0.4, 1.05, -0.2, { ry: 0.2 });
   k.add(G.box(0.46, 0.27, 0.01), M.screen(), -0.4, 1.05, -0.182, { ry: 0.2, cast: false });
   plantSmall(k, w / 2 - 0.25, 1.09, 0.3);
-  chair(k, -0.4, -0.65, Math.PI, '#2d3340');
+  chair(k, -0.4, -0.65, Math.PI);
   k.pop();
 }
 
@@ -541,16 +555,25 @@ export function pingPong(k: Kit, x: number, z: number, ry: number) {
 // ---------------------------------------------------------------- outdoors
 
 export function tree(k: Kit, x: number, z: number, s = 1) {
-  k.add(G.cyl(0.09 * s, 0.13 * s, 1.6 * s, 10), M.woodDark(), x, 0.8 * s, z);
-  const tones = [M.leaf(), M.leafDark(), M.leafLight()];
-  k.add(G.sphere(0.9 * s, 16, 12), tones[0], x, 2.1 * s, z);
-  k.add(G.sphere(0.65 * s, 14, 10), tones[1], x + 0.5 * s, 2.5 * s, z + 0.2 * s);
-  k.add(G.sphere(0.6 * s, 14, 10), tones[2], x - 0.4 * s, 2.6 * s, z - 0.2 * s);
+  // A trunk with two branches, and a crown of clumps: dark below, light where the sun is.
+  k.push(x, 0, z, rand() * Math.PI * 2);
+  k.add(G.cyl(0.07, 0.14, 1.7, 8), M.woodDark(), 0, 0.85 * s, 0, { sx: s, sy: s, sz: s });
+  for (const side of [-1, 1]) k.add(G.cyl(0.03, 0.05, 0.7, 6), M.woodDark(), side * 0.2 * s, 1.55 * s, 0, { rz: -side * 0.7, sx: s, sy: s, sz: s });
+  const clump = (r: number, m: MeshStandardMaterial, cx: number, cy: number, cz: number, sy = 0.85) =>
+    k.add(G.sphere(1, 14, 9), m, cx * s, cy * s, cz * s, { sx: r * s, sy: r * s * sy, sz: r * s });
+  clump(0.62, M.leafDark(), 0.42, 1.95, 0.12);
+  clump(0.6, M.leafDark(), -0.4, 2.0, 0.22);
+  clump(0.58, M.leaf(), 0.02, 2.02, -0.42);
+  clump(0.74, M.leaf(), 0, 2.4, 0.04);
+  clump(0.46, M.leafLight(), -0.24, 2.76, -0.06);
+  clump(0.38, M.leafLight(), 0.34, 2.64, 0.1);
+  k.pop();
 }
 
 export function bush(k: Kit, x: number, z: number, s = 1) {
-  k.add(G.sphere(0.45 * s, 14, 10), M.leaf(), x, 0.3 * s, z, { sy: 0.75 });
-  k.add(G.sphere(0.3 * s, 12, 8), M.leafLight(), x + 0.3 * s, 0.32 * s, z + 0.1 * s, { sy: 0.8 });
+  k.add(G.sphere(0.45, 14, 9), M.leafDark(), x, 0.22 * s, z, { sx: s, sy: 0.7 * s, sz: s });
+  k.add(G.sphere(0.34, 12, 8), M.leaf(), x - 0.24 * s, 0.3 * s, z + 0.08 * s, { sx: s, sy: 0.8 * s, sz: s });
+  k.add(G.sphere(0.28, 12, 8), M.leafLight(), x + 0.22 * s, 0.34 * s, z - 0.06 * s, { sx: s, sy: 0.8 * s, sz: s });
 }
 
 export function lampPost(k: Kit, x: number, z: number) {

@@ -83,18 +83,35 @@ export class Workstation {
 
     // Desk: top, side panels, modesty panel, cable tray. Desk frame is in front (-Z).
     k.push(0, 0, -DESK_OFFSET);
-    k.add(G.rbox(DESK_W, 0.05, DESK_D, 0.02), wood, 0, DESK_H, 0);
-    for (const side of [-1, 1]) k.add(G.rbox(0.05, DESK_H - 0.02, DESK_D - 0.08, 0.015), metal, side * (DESK_W / 2 - 0.06), (DESK_H - 0.02) / 2, 0);
-    k.add(G.box(DESK_W - 0.16, 0.34, 0.02), metal, 0, DESK_H - 0.24, -DESK_D / 2 + 0.06);
-    k.add(G.box(0.9, 0.06, 0.12), dark, 0, DESK_H - 0.12, -0.2, { cast: false });
+    k.add(G.rbox(DESK_W, 0.045, DESK_D, 0.02), wood, 0, DESK_H, 0);
+    // A steel frame: two legs and a foot per side, a beam between them.
+    for (const side of [-1, 1]) {
+      const x = side * (DESK_W / 2 - 0.12);
+      k.add(G.box(0.07, DESK_H - 0.05, 0.09), metal, x, (DESK_H - 0.02) / 2, -0.04);
+      k.add(G.box(0.07, 0.035, DESK_D - 0.06), metal, x, 0.02, 0);
+      k.add(G.box(0.06, 0.03, DESK_D - 0.12), metal, x, DESK_H - 0.036, 0, { cast: false });
+    }
+    k.add(G.box(DESK_W - 0.24, 0.05, 0.04), metal, 0, DESK_H - 0.06, -0.04, { cast: false });
+    // A felt screen at the back, and the cable tray.
+    k.add(G.box(DESK_W - 0.2, 0.3, 0.025), clay('#8a7f72', { roughness: 0.95 }), 0, DESK_H - 0.2, -DESK_D / 2 + 0.05);
+    k.add(G.box(0.8, 0.06, 0.12), dark, 0, DESK_H - 0.12, -0.2, { cast: false });
+    // A drawer unit on the side without the backpack.
+    k.add(G.box(0.36, 0.5, 0.46), clay('#ebe6e1'), -0.38, 0.29, -0.04);
+    for (let i = 0; i < 3; i++) {
+      k.add(G.box(0.33, 0.145, 0.008), clay('#f8f6f4'), -0.38, 0.13 + i * 0.158, 0.192, { cast: false });
+      k.add(G.box(0.1, 0.012, 0.016), dark, -0.38, 0.175 + i * 0.158, 0.2, { cast: false });
+    }
 
     // Main monitor frame (the live screen is a separate mesh below).
     const dual = h % 5 < 2;
     const mx = dual ? -0.2 : 0;
     k.push(mx, DESK_H + 0.025, -0.18);
-    k.add(G.rbox(0.22, 0.02, 0.14, 0.008), dark, 0, 0.01, 0);
-    k.add(G.rbox(0.04, 0.2, 0.03, 0.01), dark, 0, 0.11, -0.02);
-    k.add(G.rbox(0.66, 0.42, 0.035, 0.02), screenOff, 0, 0.37, 0);
+    k.add(G.cyl(0.11, 0.115, 0.014, 14), metal, 0, 0.008, -0.03);
+    k.add(G.box(0.045, 0.34, 0.022), metal, 0, 0.18, -0.055);
+    k.add(G.box(0.09, 0.09, 0.04), metal, 0, 0.35, -0.035, { cast: false });
+    // A thin frame; the housing behind it bulges out in the middle.
+    k.add(G.rbox(0.632, 0.407, 0.022, 0.01), screenOff, 0, 0.37, 0.006);
+    k.add(G.rbox(0.44, 0.27, 0.035, 0.016), clay('#4d4845'), 0, 0.36, -0.012, { cast: false });
     // Sticky notes on the bezel
     const notes = Math.floor(rand() * 3);
     for (let i = 0; i < notes; i++) k.add(G.box(0.06, 0.06, 0.004), clay(NOTE_COLORS[(h + i) % NOTE_COLORS.length]), 0.3 - i * 0.07, 0.2 + (i % 2) * 0.02, 0.02, { rz: (rand() - 0.5) * 0.3, cast: false });
@@ -102,9 +119,10 @@ export class Workstation {
     if (dual) {
       // Second monitor, angled in, showing docs / a terminal / a diff / a chart.
       k.push(0.45, DESK_H + 0.025, -0.13, -0.4);
-      k.add(G.rbox(0.18, 0.02, 0.12, 0.008), dark, 0, 0.01, 0);
-      k.add(G.rbox(0.04, 0.18, 0.03, 0.01), dark, 0, 0.1, -0.02);
-      k.add(G.rbox(0.5, 0.33, 0.03, 0.015), screenOff, 0, 0.33, 0);
+      k.add(G.cyl(0.09, 0.095, 0.014, 14), metal, 0, 0.008, -0.03);
+      k.add(G.box(0.04, 0.3, 0.02), metal, 0, 0.16, -0.045);
+      k.add(G.rbox(0.488, 0.318, 0.02, 0.009), screenOff, 0, 0.33, 0.005);
+      k.add(G.rbox(0.32, 0.2, 0.03, 0.014), clay('#4d4845'), 0, 0.32, -0.01, { cast: false });
       k.add(new PlaneGeometry(0.46, 0.29), sideScreenMaterial(h >>> 3), 0, 0.33, 0.017, { cast: false });
       k.pop();
     } else if (h % 5 === 2) {
@@ -186,11 +204,16 @@ export class Workstation {
     // Chair: seat, back, armrests, gas lift, star base with casters.
     const ck = new Kit();
     const fabric = clay(['#2b2a29', '#3b3735', '#4a3f45', '#33363d'][(h >>> 5) % 4]);
-    ck.add(G.rbox(0.5, 0.08, 0.46, 0.04), fabric, 0, 0.46, 0.04);
-    ck.add(G.rbox(0.48, 0.52, 0.07, 0.05), fabric, 0, 0.8, 0.29, { rx: 0.08 });
+    ck.add(G.rbox(0.5, 0.09, 0.48, 0.042), fabric, 0, 0.455, 0.03);
+    // The back in two shallow shells, so it curves around whoever sits in it, on a spine.
+    ck.add(G.rbox(0.44, 0.3, 0.06, 0.028), fabric, 0, 0.67, 0.285, { rx: -0.06 });
+    ck.add(G.rbox(0.4, 0.26, 0.055, 0.026), fabric, 0, 0.9, 0.305, { rx: 0.14 });
+    for (const sx of [-1, 1]) ck.add(G.rbox(0.09, 0.4, 0.05, 0.024), fabric, sx * 0.215, 0.76, 0.262, { ry: -sx * 0.5, rx: 0.05 });
+    ck.add(G.box(0.07, 0.5, 0.03), dark, 0, 0.66, 0.335, { rx: 0.05 });
+    ck.add(G.box(0.07, 0.03, 0.2), dark, 0, 0.42, 0.25, { rx: -0.1 });
     for (const sx of [-1, 1]) {
-      ck.add(G.box(0.03, 0.18, 0.03), dark, sx * 0.26, 0.56, 0.1);
-      ck.add(G.rbox(0.06, 0.03, 0.24, 0.012), dark, sx * 0.26, 0.66, 0.06);
+      ck.add(G.box(0.035, 0.24, 0.05), dark, sx * 0.275, 0.55, 0.08);
+      ck.add(G.rbox(0.07, 0.03, 0.26, 0.014), dark, sx * 0.275, 0.675, 0.05);
     }
     ck.add(G.cyl(0.03, 0.03, 0.3, 10), metal, 0, 0.28, 0.04);
     for (let i = 0; i < 5; i++) {
