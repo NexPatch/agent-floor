@@ -17,9 +17,11 @@ export type Shape =
   | { kind: 'torus'; r: number; tube: number; rs: number; ts: number; arc?: number };
 
 export type GroupName = 'torso' | 'head' | 'eyes' | 'armL' | 'armR' | 'legL' | 'legR' | 'shinL' | 'shinR';
+/** Elbow and wrist: only with `arms: 'jointed'`. */
+export type ArmJoint = 'foreL' | 'foreR' | 'handL' | 'handR';
 
 export interface Part {
-  group: GroupName;
+  group: GroupName | ArmJoint;
   shape: Shape;
   colour: string;
   roughness?: number;
@@ -36,7 +38,8 @@ export interface Part {
 
 export interface FigureSpec {
   /** Each joint: its parent ('body' is the figure's root group) and its offset there. */
-  joints: Record<GroupName, { parent: GroupName | 'body'; at: [number, number, number] }>;
+  joints: Record<GroupName, { parent: GroupName | 'body'; at: [number, number, number] }> &
+    Partial<Record<ArmJoint, { parent: GroupName | ArmJoint; at: [number, number, number] }>>;
   parts: Part[];
 }
 
@@ -45,7 +48,17 @@ export interface FigureOptions {
   accent: string;
   /** A team lead wears a headset. */
   lead?: boolean;
+  /**
+   * 'straight' (default): each arm is one piece, as the floor animates and batches it.
+   * 'jointed': elbow, wrist and a thumb, for close views (videos). Looks the same at rest.
+   */
+  arms?: 'straight' | 'jointed';
 }
+
+/** Shoulder to elbow, and elbow to wrist, of a jointed arm. The hand's centre is HAND below the wrist. */
+export const UPPER_ARM = 0.165;
+export const FOREARM = 0.135;
+export const HAND = 0.03;
 
 const DARK = '#1c1b1b';
 const CHEEK = '#f19a8a';
@@ -64,7 +77,7 @@ export const WORN_PROPS = ['headset'] as const;
 export function describeFigure(look: Look, opts: FigureOptions): FigureSpec {
   const col = lookColours(look, opts.accent);
   const parts: Part[] = [];
-  const add = (group: GroupName, shape: Shape, colour: string, at: [number, number, number], o: Partial<Part> = {}) =>
+  const add = (group: Part['group'], shape: Shape, colour: string, at: [number, number, number], o: Partial<Part> = {}) =>
     parts.push({ group, shape, colour, at, ...o });
   const SKIN = { roughness: 0.7 };
   const HAIR = { roughness: 0.9 };
@@ -117,9 +130,19 @@ export function describeFigure(look: Look, opts: FigureOptions): FigureSpec {
   for (const side of [-1, 1]) add('eyes', { kind: 'sphere', r: 0.034, ws: 8, hs: 6 }, DARK, [side * 0.085, 0, 0], { roughness: 0.4, cast: false });
 
   // Arms hang from shoulder pivots; legs from the hip, shins from the knee.
-  for (const g of ['armL', 'armR'] as const) {
-    add(g, { kind: 'capsule', r: 0.062, l: 0.24 }, col.outfit, [0, -0.16, 0]);
-    add(g, { kind: 'sphere', r: 0.07, ws: 10, hs: 8 }, col.skin, [0, -0.33, 0], SKIN);
+  const jointed = opts.arms === 'jointed';
+  for (const side of ['L', 'R'] as const) {
+    if (!jointed) {
+      add(`arm${side}`, { kind: 'capsule', r: 0.062, l: 0.24 }, col.outfit, [0, -0.16, 0]);
+      add(`arm${side}`, { kind: 'sphere', r: 0.07, ws: 10, hs: 8 }, col.skin, [0, -0.33, 0], SKIN);
+      continue;
+    }
+    // Both capsules end in a ball at the elbow, so it stays round at every bend.
+    add(`arm${side}`, { kind: 'capsule', r: 0.062, l: UPPER_ARM - 0.04 }, col.outfit, [0, -(UPPER_ARM + 0.04) / 2, 0]);
+    add(`fore${side}`, { kind: 'capsule', r: 0.0615, l: FOREARM - 0.03 }, col.outfit, [0, -(FOREARM - 0.03) / 2, 0]);
+    add(`hand${side}`, { kind: 'sphere', r: 0.07, ws: 14, hs: 10 }, col.skin, [0, -HAND, 0], SKIN);
+    // The thumb points forward (-z) when the arm hangs, up when the forearm points forward.
+    add(`hand${side}`, { kind: 'capsule', r: 0.024, l: 0.06 }, col.skin, [0, -HAND + 0.004, -0.08], { ...SKIN, rx: Math.PI / 2 - 0.3 });
   }
   for (const g of ['legL', 'legR'] as const) add(g, { kind: 'capsule', r: 0.078, l: 0.2 }, col.trousers, [0, -0.14, 0]);
   for (const g of ['shinL', 'shinR'] as const) {
@@ -138,6 +161,12 @@ export function describeFigure(look: Look, opts: FigureOptions): FigureSpec {
       legR: { parent: 'body', at: [0.1, 0.08, 0] },
       shinL: { parent: 'legL', at: [0, -0.3, 0] },
       shinR: { parent: 'legR', at: [0, -0.3, 0] },
+      ...(jointed && {
+        foreL: { parent: 'armL', at: [0, -UPPER_ARM, 0] },
+        foreR: { parent: 'armR', at: [0, -UPPER_ARM, 0] },
+        handL: { parent: 'foreL', at: [0, -FOREARM, 0] },
+        handR: { parent: 'foreR', at: [0, -FOREARM, 0] },
+      }),
     },
     parts,
   };
