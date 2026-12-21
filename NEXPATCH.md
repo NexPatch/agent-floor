@@ -104,6 +104,21 @@ the same way:
 - Sitting down and getting up bend at the hips; the chair takes the agent with a small give
   (a spring), and an agent leans forward before it stands up.
 
+**Natural poses.** Each arm, the torso and the head move on their own spring
+(`Character.ts`, `motion.ts` `Spring`): a pose change runs through the body (torso slower,
+arms and head quicker, a little overshoot) instead of every part easing in at one pace. The
+seated movements come from `src/world/fidget.ts` (plain math, tested in
+`test/fidget.test.mjs`), with random numbers seeded from the agent's id, so a recording
+shows the same movements every time:
+
+- Typing comes in bursts (1.2–4 s) with pauses (0.4–2 s); the hands take turns at uneven
+  intervals, and in some pauses the right hand goes to the mouse. Taps are added on top of
+  the arm's spring, so they stay crisp.
+- While working the eyes move over the screen in glances; idle agents look around, shift
+  their weight and swivel the chair a little; thinking agents tilt the head now and then.
+- Waiting agents wave, rest with the hand half up, and wave again. Talking agents move from
+  one gesture to another. Breathing has its own pace per agent.
+
 **Brand** (NexPatch plans 027 and 028, D189, D191–D195). The page wears NexPatch's
 look by default (`src/brand.ts`: name, NX mark, UI orange `#ff571a`, Space Grotesk /
 Inter / JetBrains Mono, after nexpatch.ai/design.md). An installation replaces it

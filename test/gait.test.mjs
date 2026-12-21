@@ -1,14 +1,10 @@
 // The walk (src/world/gait.ts): rounded corners that stay inside the route, speed that builds up
-// and runs down, and feet that do not slide. The module is TypeScript without imports, so it is
-// compiled here with Vite's transformer, which also runs on Node 20.
+// and runs down, and feet that do not slide.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { transformWithOxc } from 'vite';
+import { loadTs } from './load-ts.mjs';
 
-const src = await readFile(new URL('../src/world/gait.ts', import.meta.url), 'utf8');
-const { code } = await transformWithOxc(src, 'gait.ts', { lang: 'ts' });
-const G = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const G = await loadTs('src/world/gait.ts');
 
 // A walk like the floor's: along the corridor, through the office door, round the desks to a chair.
 const START = { x: -6, z: 4 };
