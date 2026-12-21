@@ -24,6 +24,7 @@
   "include": [
     "src",
     "shared/*.d.ts",
-    "packages/agent-figure/src"
+    "packages/agent-figure/src",
+    "packages/agent-figure/portrait"
   ]
 }

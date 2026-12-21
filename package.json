@@ -44,7 +44,8 @@
     "check:hero": "node scripts/check-budget.mjs",
     "story:demo": "node scripts/demo-story.mjs",
     "poster": "node scripts/poster.mjs",
-    "build:figure": "vite build -c packages/agent-figure/vite.config.ts"
+    "build:figure": "vite build -c packages/agent-figure/vite.config.ts",
+    "portraits": "node scripts/portraits.mjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "4.5.1",
