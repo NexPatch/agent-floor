@@ -10,6 +10,7 @@ import { BRAND } from '../brand';
 import type { Seat } from './layout';
 import { makeCanvas } from './text';
 import { Spring, damp, dampAngle } from './motion';
+import { Bouts, Glance, Typist, random, seedOf } from './fidget';
 import { allowedSpeed, gaitFor, legs, nextSpeed, roundRoute, routeLength, type Waypoint } from './gait';
 
 const SEAT_H = 0.5;
@@ -193,6 +194,36 @@ export class Character {
   private lookUntil = 0;
   private gestureUntil = 0;
   private phase: number;
+
+  // ---- seated movements (world/fidget.ts), each agent with its own random numbers
+  private rand: () => number;
+  private typist: Typist;
+  /** Where the eyes go on the screen while working, and where the head turns when idle. */
+  private gazeX: Glance;
+  private gazeY: Glance;
+  private lookX: Glance;
+  private lookY: Glance;
+  /** Weight shifts and a slow swivel of the chair while idle; the head's tilt while thinking. */
+  private shift: Glance;
+  private swivel: Glance;
+  private tilt: Glance;
+  /** Talking: one gesture, then another. Waiting: a wave, a rest, another wave. */
+  private gesture: Glance;
+  private wave: Bouts;
+  private breathRate: number;
+
+  // ---- joint springs: each part at its own pace, so a pose change runs through the body
+  // (the torso leads, arms and head follow) and settles with a little give instead of stopping
+  // dead. Taps and the head shake are added on top, so they stay crisp.
+  private armLx = new Spring(0, { response: 0.26, damping: 0.72 });
+  private armLz = new Spring(0, { response: 0.3, damping: 0.8 });
+  private armRx = new Spring(0, { response: 0.26, damping: 0.72 });
+  private armRz = new Spring(0, { response: 0.3, damping: 0.8 });
+  private torsoX = new Spring(0, { response: 0.45, damping: 0.82 });
+  private torsoZ = new Spring(0, { response: 0.7, damping: 0.9 });
+  private headX = new Spring(0, { response: 0.24, damping: 0.85 });
+  private headY = new Spring(0, { response: 0.24, damping: 0.85 });
+  private headZ = new Spring(0, { response: 0.3, damping: 0.85 });
   private onGone?: () => void;
 
   constructor(agent: Agent) {
@@ -201,6 +232,18 @@ export class Character {
     // it names a part (looks.toml, carried by its events), a hash of its id for the rest.
     const look = lookFor(agent);
     this.phase = (HAIR_STYLES.indexOf(look.hair_style) + 1) * 1.7;
+    const rand = (this.rand = random(seedOf(agent.id)));
+    this.typist = new Typist(rand);
+    this.gazeX = new Glance(rand, -0.16, -0.05, [0.9, 2.6], 0.03);
+    this.gazeY = new Glance(rand, -0.14, 0.14, [0.7, 2.4], 0.07);
+    this.lookX = new Glance(rand, -0.08, 0.1, [2, 5], 0.05);
+    this.lookY = new Glance(rand, -0.55, 0.55, [1.5, 4.5], 0.25);
+    this.shift = new Glance(rand, -0.05, 0.05, [2.5, 6], 0.03);
+    this.swivel = new Glance(rand, -0.2, 0.2, [3, 8], 0.1);
+    this.tilt = new Glance(rand, 0.1, 0.3, [1.5, 3.5], 0.08);
+    this.gesture = new Glance(rand, 0.8, 1.45, [0.25, 0.7], 0.2);
+    this.wave = new Bouts(rand, [1, 1.6], [1, 2.2]);
+    this.breathRate = 1.4 + rand() * 0.5;
     const spec = describeFigure(look, { accent: BRAND.accent, lead: agent.role.toLowerCase() === 'lead' });
 
     // Every moving part is batched into a single mesh (colours baked into
@@ -472,7 +515,9 @@ export class Character {
 
     // ---- facing
     let yawTarget: number | null = null;
-    if (this.mode === 'seated' && this.seat) yawTarget = this.seat.yaw;
+    // Idle in the chair: a slow swivel now and then.
+    const lazy = this.status === 'idle' || this.status === 'done';
+    if (this.mode === 'seated' && this.seat) yawTarget = this.seat.yaw + (lazy ? this.swivel.value * (reduced ? 0.25 : 1) : 0);
     if (this.lookTarget && now < this.lookUntil && this.mode === 'seated') {
       const p = this.root.parent ? this.root.parent.worldToLocal(this.lookTarget.clone()) : this.lookTarget;
       yawTarget = Math.atan2(-(p.x - this.root.position.x), -(p.z - this.root.position.z));
@@ -516,10 +561,22 @@ export class Character {
     const swingR = g.r.thigh * a;
     const jog = g.run * a;
 
+    // Seated movements (world/fidget.ts): typing in bursts, glances, looking around, waves.
+    const r = reduced ? 0.25 : 1;
+    this.typist.update(dt);
+    const gx = this.gazeX.update(dt), gy = this.gazeY.update(dt);
+    const lkx = this.lookX.update(dt), lky = this.lookY.update(dt);
+    const shift = this.shift.update(dt);
+    this.swivel.update(dt);
+    const tilt = this.tilt.update(dt);
+    const gesture = this.gesture.update(dt);
+    const waving = this.wave.update(dt);
+    let tapL = 0, tapR = 0;
+
     // Arms
     let lx = 0, rx = 0, lz = 0, rz = 0;
     if (a > 0.05) {
-      // Each arm swings with the opposite leg; the springs below let it trail a little.
+      // Each arm swings with the opposite leg; the arm springs let it trail a little.
       // Jogging: bigger swings, carried further forward.
       lx = swingR * (0.95 + 0.4 * jog) + 0.06 + 0.3 * jog;
       rx = swingL * (0.95 + 0.4 * jog) + 0.06 + 0.3 * jog;
@@ -529,67 +586,96 @@ export class Character {
       // Sitting down or getting up: hands forward, toward the desk and the chair.
       lx = rx = 0.55 * Math.sin(Math.PI * s);
     } else if (working) {
-      lx = 1.25 + Math.sin(t * 22 + this.phase) * 0.12 * k;
-      rx = 1.25 + Math.sin(t * 22 + this.phase + 2.1) * 0.12 * k;
+      if (this.typist.typing) {
+        // Hands on the keys; each tap lifts a hand a little.
+        lx = rx = 1.22;
+        tapL = this.typist.l * 0.1 * r;
+        tapR = this.typist.r * 0.1 * r;
+      } else {
+        // A pause: hands hover back, or the right hand goes to the mouse.
+        lx = rx = 1.08;
+      }
       lz = 0.25;
-      rz = -0.25;
+      rz = this.typist.mouse ? -0.5 : -0.25;
     } else if (thinking) {
+      // Chin on the right hand, the left arm across.
       lx = 0.9;
       lz = 0.25;
       rx = 2.35;
       rz = -0.62;
     } else if (waiting) {
-      rz = 2.7 + Math.sin(t * 9) * 0.28 * k;
-      rx = 0.1;
+      // A wave, a rest with the hand half up, another wave.
+      if (waving) {
+        rz = 2.7 + Math.sin(this.wave.t * 12) * 0.28 * r;
+        rx = 0.1;
+      } else {
+        rz = 0.9;
+        rx = 0.35;
+      }
       lx = 0.4;
     } else if (talking) {
-      rx = 1.1 + Math.sin(t * 6) * 0.35 * k;
-      rz = -0.2;
+      // One gesture, then another, not a metronome.
+      rx = 1.1 + (gesture - 1.1) * r;
+      rz = -0.2 - (gesture - 0.8) * 0.25 * r;
       lx = 0.5;
     } else if (idle) {
-      lx = 0.45;
-      rx = 0.45;
+      lx = 0.45 + shift;
+      rx = 0.45 - shift;
       lz = 0.12;
       rz = -0.12;
     }
-    this.armL.rotation.x = damp(this.armL.rotation.x, lx, 12, dt);
-    this.armR.rotation.x = damp(this.armR.rotation.x, rx, 12, dt);
-    this.armL.rotation.z = damp(this.armL.rotation.z, lz, 12, dt);
-    this.armR.rotation.z = damp(this.armR.rotation.z, rz, 12, dt);
+    const to = (j: Spring, v: number) => {
+      j.target = v;
+      return j.update(dt);
+    };
+    this.armL.rotation.x = to(this.armLx, lx) + tapL;
+    this.armR.rotation.x = to(this.armRx, rx) + tapR;
+    this.armL.rotation.z = to(this.armLz, lz);
+    this.armR.rotation.z = to(this.armRz, rz);
 
-    // Torso lean: forward when typing, back when idle.
-    const breathe = Math.sin(t * 1.6 + this.phase) * 0.012 * k;
-    let lean = working ? 0.16 : idle ? -0.14 : thinking ? 0.04 : 0;
+    // Torso lean: forward when typing (a little less in a pause), back when idle.
+    const breathe = Math.sin(t * this.breathRate + this.phase) * 0.012 * k;
+    let lean = working ? (this.typist.typing ? 0.16 : 0.1) : idle ? -0.14 : thinking ? 0.04 : 0;
     // Walking: a slight lean into the walk, more when faster. Sitting down and getting up: the
     // hips bend, most halfway. Before getting up: lean forward first.
     lean += a * (0.05 + 0.03 * Math.min(this.speed, 2)) + 0.1 * jog;
     lean += 0.42 * Math.sin(Math.PI * Math.min(1, s));
     if (this.riseDelay > 0) lean = Math.max(lean, 0.3);
-    this.torso.rotation.x = damp(this.torso.rotation.x, -lean, 9, dt);
+    this.torso.rotation.x = to(this.torsoX, -lean);
+    // Idle: the weight moves from one side to the other now and then.
+    this.torso.rotation.z = to(this.torsoZ, idle ? shift * r : 0);
     // Shoulders turn against the hips.
     this.torso.rotation.y = damp(this.torso.rotation.y, (swingR - swingL) * 0.14, 12, dt);
     this.torso.scale.y = 1 + breathe;
 
-    // Head: nod while typing, tilt while thinking, shake on error.
+    // Head: reading the screen while working, a tilt while thinking, looking around when idle,
+    // a shake on error. Glances jump and hold; the head's springs make them quick and soft.
     let hx = 0, hz = 0, hy = 0;
-    if (working) hx = -0.1 + Math.sin(t * 3.1 + this.phase) * 0.03 * k;
-    if (thinking) {
-      hz = 0.22;
-      hx = 0.18;
-      hy = Math.sin(t * 0.8 + this.phase) * 0.25 * k;
+    if (working) {
+      hx = gx;
+      hy = gy * (this.typist.typing ? 1 : 1.8) * r;
     }
-    if (idle) hy = Math.sin(t * 0.35 + this.phase) * 0.35 * k;
+    if (thinking) {
+      hz = tilt;
+      hx = 0.18;
+      hy = lky * 0.6 * r;
+    }
+    if (idle) {
+      hx = lkx * r;
+      hy = lky * r;
+    }
     hy += this.lookAhead;
+    let shake = 0;
     if (this.shake > 0) {
-      hy += Math.sin(this.shake * 30) * 0.35 * this.shake;
+      shake = Math.sin(this.shake * 30) * 0.35 * this.shake;
       this.shake = Math.max(0, this.shake - dt * 1.4);
     }
-    this.head.rotation.x = damp(this.head.rotation.x, hx, 8, dt);
-    this.head.rotation.z = damp(this.head.rotation.z, hz, 8, dt);
-    this.head.rotation.y = damp(this.head.rotation.y, hy, 8, dt);
+    this.head.rotation.x = to(this.headX, hx);
+    this.head.rotation.z = to(this.headZ, hz);
+    this.head.rotation.y = to(this.headY, hy) + shake;
 
     // Blink
-    if (t > this.blinkAt) this.blinkAt = t + 2 + ((this.phase * 997) % 3) + Math.random() * 2;
+    if (t > this.blinkAt) this.blinkAt = t + 2 + this.rand() * 4;
     const blinking = this.blinkAt - t < 0.12;
     this.eyes.scale.y = blinking ? 0.15 : 1;
 
