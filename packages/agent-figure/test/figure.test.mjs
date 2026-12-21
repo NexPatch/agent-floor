@@ -78,3 +78,29 @@ test('buildFigure stands on the ground with every joint', () => {
   });
   assert.ok(Math.abs(minY) < 0.02, `feet at ${minY}`);
 });
+
+test('jointed arms are opt-in: same rest pose, elbows and wrists that bend', () => {
+  const look = lookFromHash('otto');
+  const straight = describeFigure(look, { accent: '#ff571a' });
+  assert.ok(!('foreL' in straight.joints), 'the floor keeps its nine joints');
+  const box = (f) => {
+    const b = { min: Infinity, max: -Infinity };
+    f.root.updateMatrixWorld(true);
+    for (const o of ['armL', 'foreL', 'handL'].flatMap((g) => f[g]?.children ?? [])) {
+      if (!o.isMesh) continue;
+      o.geometry.computeBoundingBox();
+      const w = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
+      b.min = Math.min(b.min, w.min.y);
+      b.max = Math.max(b.max, w.max.y);
+    }
+    return b;
+  };
+  const a = box(buildFigure(look, { accent: '#ff571a' }));
+  const f = buildFigure(look, { accent: '#ff571a', arms: 'jointed' });
+  const b = box(f);
+  assert.ok(Math.abs(a.min - b.min) < 0.02 && Math.abs(a.max - b.max) < 0.02, `${JSON.stringify([a, b])}`);
+  const before = f.handL.getWorldPosition(f.root.position.clone()).z;
+  f.foreL.rotation.x = Math.PI / 2;
+  f.root.updateMatrixWorld(true);
+  assert.ok(f.handL.getWorldPosition(f.root.position.clone()).z < before - 0.1, 'bends forward');
+});

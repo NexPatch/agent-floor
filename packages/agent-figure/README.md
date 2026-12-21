@@ -21,6 +21,12 @@ scene.add(root);
 The floor builds the same `describeFigure` output through its batching kit
 (`src/world/Character.ts`), so floor and video cannot drift apart.
 
+**Arms.** By default each arm is one piece, as the floor animates and batches it.
+`arms: 'jointed'` adds the joints `foreL`/`foreR` (elbow) and `handL`/`handR`
+(wrist, with a thumb) for close views such as Studio's videos. At rest both look
+the same. `UPPER_ARM`, `FOREARM` and `HAND` are the lengths a renderer needs to
+place a hand.
+
 **Looks are names, never colours.** A new name is added here first, then used in
 `looks.toml`. Simona signs off looks (D360).
 

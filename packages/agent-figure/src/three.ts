@@ -14,7 +14,7 @@ import {
   type BufferGeometry,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { describeFigure, type FigureOptions, type GroupName, type Shape } from './figure.ts';
+import { describeFigure, type FigureOptions, type ArmJoint, type GroupName, type Shape } from './figure.ts';
 import type { Look } from './vocabulary.ts';
 
 /** Three.js geometry for a shape; `detail` multiplies the segment counts (videos: 2). */
@@ -41,7 +41,7 @@ export function shapeGeometry(s: Shape, detail = 1): BufferGeometry {
 /** The body's height above the feet when standing. */
 export const FEET = 0.52;
 
-export type Figure = { root: Group; body: Group } & Record<GroupName, Group>;
+export type Figure = { root: Group; body: Group } & Record<GroupName, Group> & Partial<Record<ArmJoint, Group>>;
 
 /** A figure for a look, standing, its feet at y = 0 and facing -z. */
 export function buildFigure(look: Look, opts: FigureOptions & { detail?: number }): Figure {
@@ -51,8 +51,9 @@ export function buildFigure(look: Look, opts: FigureOptions & { detail?: number 
   body.position.y = FEET; // standing, the shoes reach 0.52 below the body
   root.add(body);
   const groups = { root, body } as Figure;
-  for (const name of Object.keys(spec.joints) as GroupName[]) groups[name] = new Group();
-  for (const [name, j] of Object.entries(spec.joints) as [GroupName, (typeof spec.joints)[GroupName]][]) {
+  const joints = Object.entries(spec.joints) as [GroupName, { parent: GroupName | 'body'; at: [number, number, number] }][];
+  for (const [name] of joints) groups[name] = new Group();
+  for (const [name, j] of joints) {
     groups[name].position.set(...j.at);
     groups[j.parent].add(groups[name]);
   }
@@ -66,7 +67,7 @@ export function buildFigure(look: Look, opts: FigureOptions & { detail?: number 
     mesh.rotation.set(p.rx ?? 0, p.ry ?? 0, p.rz ?? 0);
     mesh.scale.set(p.sx ?? 1, p.sy ?? 1, p.sz ?? 1);
     mesh.castShadow = p.cast ?? true;
-    groups[p.group].add(mesh);
+    groups[p.group]!.add(mesh);
   }
   return groups;
 }
