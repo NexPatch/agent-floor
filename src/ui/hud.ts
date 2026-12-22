@@ -1,4 +1,4 @@
-import { BRAND, markHtml } from '../brand';
+import { BRAND, brandTitle, markHtml } from '../brand';
 import { t } from '../i18n';
 import type { Agent, WorldState, WorldSummary } from '../../shared/protocol';
 import type { ConnectionMode } from '../core/store';
@@ -87,7 +87,7 @@ export class Hud {
     // Top bar
     const top = el('header', 'topbar');
     const brand = el('div', 'brand glass');
-    brand.innerHTML = `<span class="mark" aria-hidden="true">${markHtml()}</span><span class="brand-name">${esc(BRAND.name)}</span><span class="brand-product">${esc(BRAND.product)}</span>`;
+    brand.innerHTML = `<span class="mark" aria-hidden="true">${markHtml()}</span><span class="brand-name">${esc(BRAND.name)}</span>${BRAND.name === BRAND.product ? '' : `<span class="brand-product">${esc(BRAND.product)}</span>`}`;
     brand.append(this.worldLabel, this.modePill);
     this.worldsMenu.setAttribute('aria-label', t('orgs.label'));
     const tools = el('div', 'tools glass');
@@ -462,12 +462,12 @@ export class Hud {
       <section class="sheet glass" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
         <div class="sheet-head">
           <div>
-            <p class="eyebrow">${esc(BRAND.name)} · ${esc(BRAND.product)}</p>
+            <p class="eyebrow">${esc(brandTitle())}</p>
             <h2 id="sheet-title">${esc(t('about.title'))}</h2>
           </div>
           <button type="button" class="icon-btn close" aria-label="${esc(t('card.close'))}">${icon('x')}</button>
         </div>
-        <p class="sheet-lede">${esc(t('about.lede', { name: BRAND.name }))}</p>
+        <p class="sheet-lede">${esc(BRAND.name === BRAND.product ? t('about.ledePlain') : t('about.lede', { name: BRAND.name }))}</p>
         <dl class="facts">
           <dt class="eyebrow">${esc(t('about.shows'))}</dt><dd>${esc(t('about.showsText'))}</dd>
           <dt class="eyebrow">${esc(t('about.never'))}</dt><dd>${esc(t('about.neverText'))}</dd>

@@ -12,7 +12,7 @@ This is NexPatch's fork of [develop212/agent-floor](https://github.com/develop21
 - Our changes arrive on `nexpatch/*` branches through pull requests into
   `nexpatch/main`. The image is built from a reviewed commit of `nexpatch/main`.
 
-## What we changed (package version `0.1.0-nexpatch.11`)
+## What we changed (package version `0.1.0-nexpatch.12`)
 
 **Looks and the figure package** (NexPatch infra plan 050, D353, D355). The figure lives in
 `packages/agent-figure` (`@nexpatch/agent-figure`): the look vocabulary (names such as `tan`,
@@ -128,10 +128,10 @@ sender's hand at the release, 0.5 s after the message (`Courier.send` with `dela
 first and further, looking up at it), raises a hand just before it arrives, pulls it in,
 nods, and looks back at the sender. Not while walking; reduced motion launches at once.
 
-**Brand** (NexPatch plans 027 and 028, D189, D191–D195). The page wears NexPatch's
-look by default (`src/brand.ts`: name, NX mark, UI orange `#ff571a`, Space Grotesk /
-Inter / JetBrains Mono, after nexpatch.ai/design.md). An installation replaces it
-without a new image by mounting files into `dist/brand/`: `brand.json` (empty in
+**Brand** (NexPatch plans 027 and 028, D189, D191–D195; plan 061, D445). Without an
+installation's brand the page is neutral (`src/brand.ts`: the name "Agent Floor", a plain
+mark, greys, the device's fonts): it shows no company, NexPatch included. An installation
+sets its look without a new image by mounting files into `dist/brand/`: `brand.json` (empty in
 `public/brand/`; keys `name`, `language` (`en`, `de`), `accent`, `secondary`,
 `tertiary`, `tokens`, `icon`, `logo`, `logoDark`, `docs`, all optional, same-origin
 paths only) and the brand kit's `tokens.css` (`--np-*`), `icon.svg`, `logo.svg`,
@@ -150,7 +150,8 @@ paths only) and the brand kit's `tokens.css` (`--np-*`), `icon.svg`, `logo.svg`,
   installation's docs, the credit to Agent Floor, MIT) replaces upstream's
   "Connect your agents" sheet and GitHub button. A replay world (`*-replay`) says so.
 - **Office**: door plates with the organization above the office's name, the mark on
-  idle screens, a thin gradient line along the corridor, a branded loading screen.
+  idle screens, a thin line along the corridor in the kit's three soft colours (`--np-glow-1..3`, also
+  the posters' and the code's on screens), a branded loading screen.
 - **Panels**: 2 px corners, 1 px hairlines, glows instead of drop shadows, mono
   eyebrows for labels.
 

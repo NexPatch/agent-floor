@@ -282,7 +282,7 @@ function showroomStory() {
 
 // NexPatch's cards (plan 027, D189): dark like the website, the NX mark, Space Grotesk headline,
 // JetBrains Mono eyebrow.
-const NX_MARK = fs.readFileSync(path.join(__dirname, '../src/brand/nx-mark.svg'), 'utf8');
+const NX_MARK = fs.readFileSync(path.join(__dirname, 'nx-mark.svg'), 'utf8');
 const brandCard = (id, title, sub, eyebrow, note = '') => `
   <div class="rc nx" id="${id}"><div class="inner">
     <div class="nx-mark">${NX_MARK}</div>
