@@ -24,6 +24,7 @@ import type { ThemeName } from '../world/palette';
 import { Bubbles } from './bubbles';
 import { listen, post } from './messages';
 import { loadOffice } from './office';
+import { paced } from './pace';
 import { HERO_DETAIL, officeFor, officeState, SlotMap } from './roster';
 import { Building } from '../world/Building';
 import { setDetail } from '../world/quality';
@@ -52,6 +53,7 @@ async function boot() {
   Character.badges = false;
   Character.lean = true;
   Courier.lean = true;
+  Courier.slow = 1.4;
   // Glass partitions are boxes: one-sided, they share the walls' shader (D297).
   glassMat.side = FrontSide;
   TeamRoom.signOnly = true;
@@ -65,11 +67,13 @@ async function boot() {
   setBrandFile(new URL('brand.json', base).pathname);
   const name = slug(params.get('story')) || 'demo';
   const [, story] = await Promise.all([loadBrand(), loadStory(new URL(`stories/${name}.json`, base).href)]);
-  const playing = story || (await loadStory(new URL('stories/demo.json', base).href));
-  if (!playing) {
+  const recorded = story || (await loadStory(new URL('stories/demo.json', base).href));
+  if (!recorded) {
     post('error', { reason: 'no story' });
     return;
   }
+  // One hand-over at a time, with time to read it (pace.ts).
+  const playing = { ...recorded, ...paced(recorded.events, recorded.duration) };
 
   const roster = rosterOf(playing);
   const officeName = officeFor(roster);
@@ -100,8 +104,9 @@ async function boot() {
     },
     {
       hero: true,
-      maxFps: 30,
-      pixelRatioCap: weak() ? 1 : 1.5,
+      // Sharp and fluid where the device can; World.adaptResolution steps down where it cannot.
+      maxFps: weak() ? 30 : 60,
+      pixelRatioCap: weak() ? 1.5 : 2,
       pinned: office && officeName ? officeState(officeName) : null,
       office: office?.root ?? null,
       desks: office ? 'none' : 'agents',
@@ -124,19 +129,19 @@ async function boot() {
   // Room for the sway, and above the heads for the bubbles.
   world.safeArea = { x: 0.84, y: 0.66 };
   world.frameAll(true);
-  let focusUntil = 0;
-  let lastFocus = 0;
+  // A slow drift: it follows the hand-overs without ever stopping short, and goes back to the
+  // whole team when nothing has been handed over for a while.
+  world.flightResponse = 4;
+  let quietAt = 0;
   setInterval(() => {
-    if (focusUntil && performance.now() > focusUntil) {
-      focusUntil = 0;
+    if (quietAt && performance.now() > quietAt) {
+      quietAt = 0;
       world.frameAll();
     }
   }, 500);
   const focus = (from: string, to: string) => {
-    const now = performance.now();
-    if (now - lastFocus < 9000 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    lastFocus = now;
-    focusUntil = now + 7000;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    quietAt = performance.now() + 8000;
     // A lean, not a cut: the rest of the team stays in the picture.
     world.leanTo([from, to], 0.3);
   };

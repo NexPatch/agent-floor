@@ -217,8 +217,8 @@ NexPatch's infra serves it at `/_floor/` on the hosts that turn it on (stacks/ed
   lights; half the curve segments (`HERO_DETAIL`); people as one `BatchedMesh` and their
   rings as one instanced mesh (`world/crowd.ts`); desks baked, the working agents' screens
   one instanced mesh in their state's colour; soft blob shadows; floor patterns, posters
-  and side screens as their average colour; door signs only. 30 fps cap, pixel ratio at
-  most 1.5 (1 on weak devices), paused out of view.
+  and side screens as their average colour; door signs only. Frame rate and pixel ratio: "Sharp" below;
+  paused out of view.
 - **Transparent** (D301): the hero stands on the host page's own background (and declares
   no `color-scheme`, which would give the iframe an opaque backdrop). Opened on its own
   (not in a frame) it stands on the theme's page colour (`.standalone`), so a dark office
@@ -232,6 +232,13 @@ NexPatch's infra serves it at `/_floor/` on the hosts that turn it on (stacks/ed
   two who hand work over (`World.leanTo`). The story opens with its first people already seated
   (the walk in takes longer than the first hand-overs) and loops without anyone leaving; who joins
   later walks in. Posters show the people (`World.still`).
+- **One hand-over at a time** (0.1.0-nexpatch.11). A recorded run hands over in bursts;
+  `src/hero/pace.ts` (tested in `test/pace.test.mjs`) plays the messages one after another, each
+  with time to read, everything else in its relative place. The camera drifts slowly between them
+  (`World.flightResponse`), planes fly slower (`Courier.slow`), bubbles fade in and out.
+- **Sharp** (0.1.0-nexpatch.11). `adaptResolution` measures slow frames against the frame-rate cap:
+  the hero's 30 fps cap used to count as slow and cost it its resolution on every device, down to
+  0.75. Now 60 fps and pixel ratio 2 (weak devices 30 fps and 1.5), stepping down to 1 when slow.
 - **Budget** (D297): `npm run check:hero` (`scripts/check-budget.mjs`, CI workflow `Hero`)
   fails above: loader 15 KB, poster 80 KB, script 250 KB gzip, office 400 KB gzip, 120 draw
   calls, 150k triangles, 8 textures, 10 shader programs (the sample story, both themes).

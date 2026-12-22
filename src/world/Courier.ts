@@ -74,6 +74,8 @@ interface Ripple {
 export class Courier {
   /** The hero: planes only, no trail lines or landing ripples (fewer shaders, D297). */
   static lean = false;
+  /** Flight time against the floor's own (the hero flies slower, to be followed). */
+  static slow = 1;
   readonly root = new Group();
   private flights: Flight[] = [];
   private ripples: Ripple[] = [];
@@ -133,7 +135,7 @@ export class Courier {
     f.plane.position.copy(from);
     f.plane.visible = true;
     // Longer trips take a bit longer, but never drag.
-    f.duration = reduced ? 0.01 : Math.min(2.2, 0.9 + dist * 0.06);
+    f.duration = reduced ? 0.01 : Math.min(2.2, 0.9 + dist * 0.06) * Courier.slow;
     f.wait = 0;
     f.onLaunch?.(f.plane, f.duration);
   }

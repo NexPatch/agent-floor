@@ -402,6 +402,10 @@ export class World {
   sway = { amplitude: 0, period: 48 };
   /** Frame the people at their desks instead of the whole building (the hero's camera). */
   closeUp = false;
+  /** How long a camera flight takes to settle, about, in seconds. */
+  flightResponse = FLIGHT_RESPONSE;
+  /** The sway fades in after a flight instead of starting at speed. */
+  private swayIn = 0;
 
   readonly perf = { frameMs: 0, fps: 0, syncMs: 0, worstSyncMs: 0, calls: 0, triangles: 0, agents: 0 };
 
@@ -819,8 +823,9 @@ export class World {
       const c = this.camera.position;
       // Critically damped springs: start from the current velocity (zero when at
       // rest), accelerate smoothly, settle without overshoot. Interruptible.
-      springStep(t, this.flightVel.target, target, FLIGHT_RESPONSE, dt);
-      springStep(c, this.flightVel.position, position, FLIGHT_RESPONSE, dt);
+      springStep(t, this.flightVel.target, target, this.flightResponse, dt);
+      springStep(c, this.flightVel.position, position, this.flightResponse, dt);
+      this.swayIn = 0;
       if (t.distanceTo(target) < 0.01 && c.distanceTo(position) < 0.02 && this.flightVel.position.length() < 0.05) {
         this.following = this.flight.follow;
         this.flight = null;
@@ -830,7 +835,8 @@ export class World {
     } else if (this.sway.amplitude && !this.following && !this.reduced) {
       // d/dt of A·sin(ωt): rotate the view about the target's vertical by this frame's share.
       const w = (2 * Math.PI) / this.sway.period;
-      const da = this.sway.amplitude * w * Math.cos(w * this.elapsed) * dt;
+      this.swayIn = Math.min(1, this.swayIn + dt / 3);
+      const da = this.swayIn * this.sway.amplitude * w * Math.cos(w * this.elapsed) * dt;
       const off = this.camera.position.clone().sub(this.controls.target);
       off.applyAxisAngle(UP, da);
       this.camera.position.copy(this.controls.target).add(off);
@@ -954,7 +960,7 @@ export class World {
     }
     requestAnimationFrame(this.loop);
     const now = performance.now();
-    // A frame-rate cap (the hero: 30 fps, D297); a millisecond of slack for display jitter.
+    // A frame-rate cap (the hero); a millisecond of slack for display jitter.
     if (this.frameGap && now - this.lastDraw < this.frameGap - 1) return;
     this.lastDraw = now;
     const dt = Math.min(0.05, (now - this.last) / 1000);
@@ -1079,9 +1085,14 @@ export class World {
    */
   private lastStep = 0;
   private adaptResolution(dt: number) {
-    if (dt > 1 / 40) this.slowFrames++;
-    if (this.aoAllowed && dt > 1 / 40) this.aoSlow += Math.min(dt, 0.5);
-    else if (dt < 1 / 55) this.fastFrames++;
+    // Slow and fast are measured against the frame-rate cap: a capped 30 fps is not a slow device
+    // (it used to cost the hero its resolution, step by step, on every machine).
+    const gap = this.frameGap / 1000;
+    const slow = Math.max(1 / 40, gap * 1.5);
+    const fast = Math.max(1 / 55, gap * 1.15);
+    if (dt > slow) this.slowFrames++;
+    if (this.aoAllowed && dt > slow) this.aoSlow += Math.min(dt, 0.5);
+    else if (dt < fast) this.fastFrames++;
     const cap = Math.min(devicePixelRatio, this.pixelCap);
     let next = this.pixelRatio;
     const now = performance.now();
@@ -1095,7 +1106,7 @@ export class World {
       this.lastStep = now;
       return;
     }
-    if (this.slowFrames > 90) next = Math.max(0.75, this.pixelRatio - 0.25);
+    if (this.slowFrames > 90) next = Math.max(this.hero ? Math.min(1, cap) : 0.75, this.pixelRatio - 0.25);
     else if (this.fastFrames > 600 && this.pixelRatio < cap) next = Math.min(cap, this.pixelRatio + 0.25);
     if (this.slowFrames > 90 || this.fastFrames > 600) {
       this.slowFrames = 0;

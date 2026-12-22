@@ -69,8 +69,15 @@ body {
   flex-direction: column;
   gap: 3px;
   opacity: 1;
-  transition: opacity 400ms ease;
+  transition: opacity 600ms ease;
+  animation: bubble-in 600ms ease;
   will-change: transform;
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .bubble.out {
@@ -94,6 +101,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   #hero,
   .bubble {
+    animation: none;
     transition: none;
   }
 }

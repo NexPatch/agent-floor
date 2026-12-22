@@ -1,4 +1,5 @@
 import type { Anchor } from '../world/World';
+import { dwell } from './pace';
 
 /**
  * The hero's speech (NexPatch plan 043, D293): when one agent hands work to another, a short
@@ -23,14 +24,17 @@ export class Bubbles {
   }
 
   say(id: string, name: string, text: string, toName?: string) {
-    let b = this.live.get(id);
-    if (!b) {
-      const root = document.createElement('div');
-      root.className = 'bubble';
-      this.layer.append(root);
-      b = { root, until: 0, since: 0 };
-      this.live.set(id, b);
+    // Someone still showing their last words: those fade out where they are, the new ones fade in.
+    const old = this.live.get(id)?.root;
+    if (old) {
+      old.classList.add('out');
+      window.setTimeout(() => old.remove(), 600);
     }
+    const root = document.createElement('div');
+    root.className = 'bubble';
+    this.layer.append(root);
+    const b: Bubble = { root, until: 0, since: 0 };
+    this.live.set(id, b);
     const who = document.createElement('span');
     who.className = 'who';
     who.textContent = toName ? `${name} → ${toName}` : name;
@@ -38,9 +42,9 @@ export class Bubbles {
     said.className = 'said';
     said.textContent = text.length > 110 ? `${text.slice(0, 107)}…` : text;
     b.root.replaceChildren(who, said);
-    b.root.classList.remove('out');
     b.since = performance.now();
-    b.until = b.since + Math.min(6500, 2800 + text.length * 40);
+    // Gone just before the next hand-over has the stage.
+    b.until = b.since + dwell(text) - 300;
   }
 
   clear() {
@@ -56,7 +60,7 @@ export class Bubbles {
     const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
     for (const [id, b] of [...this.live].sort((p, q) => q[1].since - p[1].since)) {
       const a = at.get(id);
-      if (!a || now > b.until + 400) {
+      if (!a || now > b.until + 600) {
         b.root.remove();
         this.live.delete(id);
         continue;
