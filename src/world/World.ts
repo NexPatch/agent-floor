@@ -400,6 +400,12 @@ export class World {
 
   /** A slow sway of the camera around what it looks at (the hero, plan 043): radians either side. */
   sway = { amplitude: 0, period: 48 };
+  /** Frame the people at their desks instead of the whole building (the hero's camera). */
+  closeUp = false;
+  /** How long a camera flight takes to settle, about, in seconds. */
+  flightResponse = FLIGHT_RESPONSE;
+  /** The sway fades in after a flight instead of starting at speed. */
+  private swayIn = 0;
 
   readonly perf = { frameMs: 0, fps: 0, syncMs: 0, worstSyncMs: 0, calls: 0, triangles: 0, agents: 0 };
 
@@ -507,9 +513,7 @@ export class World {
       this.hasFramed = true;
       this.frameAll(true);
     } else if (this.autoFrame && !this.selected) {
-      const b = this.footprint();
-      const key = `${b.w.toFixed(1)}x${b.d.toFixed(1)}`;
-      if (key !== this.framedKey) this.frameAll();
+      if (this.frameKey(this.footprint()) !== this.framedKey) this.frameAll();
     }
   }
 
@@ -580,6 +584,16 @@ export class World {
     this.courier.clear();
   }
 
+  /** Draw one still picture of the hero as it stands: poses settled, people and shadows placed. */
+  still() {
+    for (const [, s] of this.agents) for (let i = 0; i < 90; i++) s.character.update(1 / 60, this.elapsed + i / 60, this.reduced);
+    if (this.blobs) this.placeBlobs();
+    if (this.screens) this.placeScreens();
+    this.scene.updateMatrixWorld();
+    this.crowd?.update();
+    this.renderer.render(this.scene, this.camera);
+  }
+
   reset() {
     for (const id of [...this.agents.keys()]) this.dropAgent(id);
     for (const r of this.rooms.values()) r.dispose();
@@ -641,11 +655,8 @@ export class World {
     this.flyTo(target, target.clone().add(dir.multiplyScalar(9)), id);
   }
 
-  /**
-   * Look at a team's office. `amount` below 1 only leans the whole-building view that way
-   * (the hero, plan 043: the building stays in the picture while work is handed over).
-   */
-  focusTeam(id: string, amount = 1) {
+  /** Look at a team's office. */
+  focusTeam(id: string) {
     const r = this.rooms.get(id);
     if (!r) return;
     this.autoFrame = false;
@@ -655,11 +666,6 @@ export class World {
     const dir = new Vector3(0.55, 0.85, 1).normalize();
     const dist = this.fitDistance([{ x: c.x, z: c.z, w, d }], target, dir, 0.92);
     const position = target.clone().add(dir.multiplyScalar(dist));
-    if (amount < 1) {
-      const whole = this.wholeView();
-      target.lerpVectors(whole.target, target, amount);
-      position.lerpVectors(whole.position, position, amount);
-    }
     this.flyTo(target, position, null);
   }
 
@@ -719,8 +725,47 @@ export class World {
     return dist;
   }
 
-  /** Where the camera stands to see the whole building (frameAll), without moving it. */
+  /** Where these people's desks are on the floor (their seats, so also while they walk). */
+  private seatRects(ids: Iterable<string>) {
+    const rects: { x: number; z: number; w: number; d: number }[] = [];
+    for (const id of ids) {
+      const s = this.agents.get(id);
+      const seat = s && !s.leaving ? this.layout.get(s.team)?.seats.get(id) : null;
+      const room = s && this.rooms.get(s.team);
+      if (!seat || !room) continue;
+      room.floor.updateWorldMatrix(true, false);
+      const p = room.floor.localToWorld(new Vector3(seat.x, 0, seat.z));
+      rects.push({ x: p.x, z: p.z, w: 1.8, d: 1.8 });
+    }
+    return rects;
+  }
+
+  /** A view of some desks, from high enough to look over the office's glass wall. */
+  private deskView(rects: { x: number; z: number; w: number; d: number }[]) {
+    const x0 = Math.min(...rects.map((r) => r.x)), x1 = Math.max(...rects.map((r) => r.x));
+    const z0 = Math.min(...rects.map((r) => r.z)), z1 = Math.max(...rects.map((r) => r.z));
+    const target = new Vector3((x0 + x1) / 2, 0.8, (z0 + z1) / 2);
+    const dir = new Vector3(this.portrait ? 0.25 : 0.45, 1.05, 1).normalize();
+    const dist = this.fitDistance(rects, target, dir, 0.97);
+    return { target, position: target.clone().add(dir.multiplyScalar(Math.max(dist, 6))) };
+  }
+
+  /** Lean from the current framing toward two people handing work over (`amount` 0–1). */
+  leanTo(ids: string[], amount: number) {
+    const rects = this.seatRects(ids);
+    if (!rects.length) return;
+    this.autoFrame = false;
+    const home = this.wholeView();
+    const near = this.deskView(rects);
+    this.flyTo(home.target.lerp(near.target, amount), home.position.lerp(near.position, amount), null);
+  }
+
+  /** Where the camera stands to see everything (frameAll), without moving it. */
   private wholeView() {
+    if (this.closeUp) {
+      const rects = this.seatRects(this.agents.keys());
+      if (rects.length) return this.deskView(rects);
+    }
     const b = this.footprint();
     const target = new Vector3(b.cx, 0.4, b.cz);
     // Portrait: look more head-on so the stacked rooms run up the screen.
@@ -729,9 +774,15 @@ export class World {
     return { target, position: target.clone().add(dir.multiplyScalar(Math.max(dist, 12))) };
   }
 
+  /** What the framing depends on: the building, and in a close-up who is there. */
+  private frameKey(b: { w: number; d: number }) {
+    const people = this.closeUp ? [...this.agents].filter(([, s]) => !s.leaving).map(([id]) => id).sort().join() : '';
+    return `${b.w.toFixed(1)}x${b.d.toFixed(1)}${people}`;
+  }
+
   frameAll(instant = false) {
     const b = this.footprint();
-    this.framedKey = `${b.w.toFixed(1)}x${b.d.toFixed(1)}`;
+    this.framedKey = this.frameKey(b);
     this.autoFrame = true;
     const { target, position } = this.wholeView();
     if (instant) {
@@ -772,8 +823,9 @@ export class World {
       const c = this.camera.position;
       // Critically damped springs: start from the current velocity (zero when at
       // rest), accelerate smoothly, settle without overshoot. Interruptible.
-      springStep(t, this.flightVel.target, target, FLIGHT_RESPONSE, dt);
-      springStep(c, this.flightVel.position, position, FLIGHT_RESPONSE, dt);
+      springStep(t, this.flightVel.target, target, this.flightResponse, dt);
+      springStep(c, this.flightVel.position, position, this.flightResponse, dt);
+      this.swayIn = 0;
       if (t.distanceTo(target) < 0.01 && c.distanceTo(position) < 0.02 && this.flightVel.position.length() < 0.05) {
         this.following = this.flight.follow;
         this.flight = null;
@@ -783,7 +835,8 @@ export class World {
     } else if (this.sway.amplitude && !this.following && !this.reduced) {
       // d/dt of A·sin(ωt): rotate the view about the target's vertical by this frame's share.
       const w = (2 * Math.PI) / this.sway.period;
-      const da = this.sway.amplitude * w * Math.cos(w * this.elapsed) * dt;
+      this.swayIn = Math.min(1, this.swayIn + dt / 3);
+      const da = this.swayIn * this.sway.amplitude * w * Math.cos(w * this.elapsed) * dt;
       const off = this.camera.position.clone().sub(this.controls.target);
       off.applyAxisAngle(UP, da);
       this.camera.position.copy(this.controls.target).add(off);
@@ -907,7 +960,7 @@ export class World {
     }
     requestAnimationFrame(this.loop);
     const now = performance.now();
-    // A frame-rate cap (the hero: 30 fps, D297); a millisecond of slack for display jitter.
+    // A frame-rate cap (the hero); a millisecond of slack for display jitter.
     if (this.frameGap && now - this.lastDraw < this.frameGap - 1) return;
     this.lastDraw = now;
     const dt = Math.min(0.05, (now - this.last) / 1000);
@@ -1032,9 +1085,14 @@ export class World {
    */
   private lastStep = 0;
   private adaptResolution(dt: number) {
-    if (dt > 1 / 40) this.slowFrames++;
-    if (this.aoAllowed && dt > 1 / 40) this.aoSlow += Math.min(dt, 0.5);
-    else if (dt < 1 / 55) this.fastFrames++;
+    // Slow and fast are measured against the frame-rate cap: a capped 30 fps is not a slow device
+    // (it used to cost the hero its resolution, step by step, on every machine).
+    const gap = this.frameGap / 1000;
+    const slow = Math.max(1 / 40, gap * 1.5);
+    const fast = Math.max(1 / 55, gap * 1.15);
+    if (dt > slow) this.slowFrames++;
+    if (this.aoAllowed && dt > slow) this.aoSlow += Math.min(dt, 0.5);
+    else if (dt < fast) this.fastFrames++;
     const cap = Math.min(devicePixelRatio, this.pixelCap);
     let next = this.pixelRatio;
     const now = performance.now();
@@ -1048,7 +1106,7 @@ export class World {
       this.lastStep = now;
       return;
     }
-    if (this.slowFrames > 90) next = Math.max(0.75, this.pixelRatio - 0.25);
+    if (this.slowFrames > 90) next = Math.max(this.hero ? Math.min(1, cap) : 0.75, this.pixelRatio - 0.25);
     else if (this.fastFrames > 600 && this.pixelRatio < cap) next = Math.min(cap, this.pixelRatio + 0.25);
     if (this.slowFrames > 90 || this.fastFrames > 600) {
       this.slowFrames = 0;

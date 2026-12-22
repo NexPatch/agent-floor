@@ -138,6 +138,10 @@ export async function loadOffice(base: string, name: string): Promise<Office | n
         tex.colorSpace = SRGBColorSpace;
         // Not tone-mapped: the same shader as the signs and the corridor line (D297).
         shadowMat = new MeshBasicMaterial({ map: tex, color: 0x000000, transparent: true, depthWrite: false, opacity: 0.5, toneMapped: false });
+        // Just above the carpet and rug: without an offset the two flicker in stripes close up.
+        shadowMat.polygonOffset = true;
+        shadowMat.polygonOffsetFactor = -2;
+        shadowMat.polygonOffsetUnits = -8;
         const { x, z, w, d } = meta.shadow;
         const plane = new Mesh(new PlaneGeometry(w, d), shadowMat);
         plane.rotation.x = -Math.PI / 2;
