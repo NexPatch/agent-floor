@@ -87,6 +87,8 @@ body {
 .bubble .said {
   color: var(--np-fg);
   font: 400 12.5px/1.35 var(--np-font);
+  /* A long file name breaks instead of running out of the bubble. */
+  overflow-wrap: anywhere;
 }
 
 @media (prefers-reduced-motion: reduce) {

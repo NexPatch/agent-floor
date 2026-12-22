@@ -400,6 +400,8 @@ export class World {
 
   /** A slow sway of the camera around what it looks at (the hero, plan 043): radians either side. */
   sway = { amplitude: 0, period: 48 };
+  /** Frame the people at their desks instead of the whole building (the hero's camera). */
+  closeUp = false;
 
   readonly perf = { frameMs: 0, fps: 0, syncMs: 0, worstSyncMs: 0, calls: 0, triangles: 0, agents: 0 };
 
@@ -507,9 +509,7 @@ export class World {
       this.hasFramed = true;
       this.frameAll(true);
     } else if (this.autoFrame && !this.selected) {
-      const b = this.footprint();
-      const key = `${b.w.toFixed(1)}x${b.d.toFixed(1)}`;
-      if (key !== this.framedKey) this.frameAll();
+      if (this.frameKey(this.footprint()) !== this.framedKey) this.frameAll();
     }
   }
 
@@ -580,6 +580,16 @@ export class World {
     this.courier.clear();
   }
 
+  /** Draw one still picture of the hero as it stands: poses settled, people and shadows placed. */
+  still() {
+    for (const [, s] of this.agents) for (let i = 0; i < 90; i++) s.character.update(1 / 60, this.elapsed + i / 60, this.reduced);
+    if (this.blobs) this.placeBlobs();
+    if (this.screens) this.placeScreens();
+    this.scene.updateMatrixWorld();
+    this.crowd?.update();
+    this.renderer.render(this.scene, this.camera);
+  }
+
   reset() {
     for (const id of [...this.agents.keys()]) this.dropAgent(id);
     for (const r of this.rooms.values()) r.dispose();
@@ -641,11 +651,8 @@ export class World {
     this.flyTo(target, target.clone().add(dir.multiplyScalar(9)), id);
   }
 
-  /**
-   * Look at a team's office. `amount` below 1 only leans the whole-building view that way
-   * (the hero, plan 043: the building stays in the picture while work is handed over).
-   */
-  focusTeam(id: string, amount = 1) {
+  /** Look at a team's office. */
+  focusTeam(id: string) {
     const r = this.rooms.get(id);
     if (!r) return;
     this.autoFrame = false;
@@ -655,11 +662,6 @@ export class World {
     const dir = new Vector3(0.55, 0.85, 1).normalize();
     const dist = this.fitDistance([{ x: c.x, z: c.z, w, d }], target, dir, 0.92);
     const position = target.clone().add(dir.multiplyScalar(dist));
-    if (amount < 1) {
-      const whole = this.wholeView();
-      target.lerpVectors(whole.target, target, amount);
-      position.lerpVectors(whole.position, position, amount);
-    }
     this.flyTo(target, position, null);
   }
 
@@ -719,8 +721,47 @@ export class World {
     return dist;
   }
 
-  /** Where the camera stands to see the whole building (frameAll), without moving it. */
+  /** Where these people's desks are on the floor (their seats, so also while they walk). */
+  private seatRects(ids: Iterable<string>) {
+    const rects: { x: number; z: number; w: number; d: number }[] = [];
+    for (const id of ids) {
+      const s = this.agents.get(id);
+      const seat = s && !s.leaving ? this.layout.get(s.team)?.seats.get(id) : null;
+      const room = s && this.rooms.get(s.team);
+      if (!seat || !room) continue;
+      room.floor.updateWorldMatrix(true, false);
+      const p = room.floor.localToWorld(new Vector3(seat.x, 0, seat.z));
+      rects.push({ x: p.x, z: p.z, w: 1.8, d: 1.8 });
+    }
+    return rects;
+  }
+
+  /** A view of some desks, from high enough to look over the office's glass wall. */
+  private deskView(rects: { x: number; z: number; w: number; d: number }[]) {
+    const x0 = Math.min(...rects.map((r) => r.x)), x1 = Math.max(...rects.map((r) => r.x));
+    const z0 = Math.min(...rects.map((r) => r.z)), z1 = Math.max(...rects.map((r) => r.z));
+    const target = new Vector3((x0 + x1) / 2, 0.8, (z0 + z1) / 2);
+    const dir = new Vector3(this.portrait ? 0.25 : 0.45, 1.05, 1).normalize();
+    const dist = this.fitDistance(rects, target, dir, 0.97);
+    return { target, position: target.clone().add(dir.multiplyScalar(Math.max(dist, 6))) };
+  }
+
+  /** Lean from the current framing toward two people handing work over (`amount` 0–1). */
+  leanTo(ids: string[], amount: number) {
+    const rects = this.seatRects(ids);
+    if (!rects.length) return;
+    this.autoFrame = false;
+    const home = this.wholeView();
+    const near = this.deskView(rects);
+    this.flyTo(home.target.lerp(near.target, amount), home.position.lerp(near.position, amount), null);
+  }
+
+  /** Where the camera stands to see everything (frameAll), without moving it. */
   private wholeView() {
+    if (this.closeUp) {
+      const rects = this.seatRects(this.agents.keys());
+      if (rects.length) return this.deskView(rects);
+    }
     const b = this.footprint();
     const target = new Vector3(b.cx, 0.4, b.cz);
     // Portrait: look more head-on so the stacked rooms run up the screen.
@@ -729,9 +770,15 @@ export class World {
     return { target, position: target.clone().add(dir.multiplyScalar(Math.max(dist, 12))) };
   }
 
+  /** What the framing depends on: the building, and in a close-up who is there. */
+  private frameKey(b: { w: number; d: number }) {
+    const people = this.closeUp ? [...this.agents].filter(([, s]) => !s.leaving).map(([id]) => id).sort().join() : '';
+    return `${b.w.toFixed(1)}x${b.d.toFixed(1)}${people}`;
+  }
+
   frameAll(instant = false) {
     const b = this.footprint();
-    this.framedKey = `${b.w.toFixed(1)}x${b.d.toFixed(1)}`;
+    this.framedKey = this.frameKey(b);
     this.autoFrame = true;
     const { target, position } = this.wholeView();
     if (instant) {

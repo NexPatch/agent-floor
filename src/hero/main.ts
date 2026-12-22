@@ -11,7 +11,7 @@
  */
 import '../brand/fallback.css';
 import './hero.css';
-import { applyEvent, createState } from '../../shared/protocol.js';
+import { applyEvent } from '../../shared/protocol.js';
 import type { Effect, WorldState } from '../../shared/protocol';
 import { BRAND, loadBrand, setBrandFile } from '../brand';
 import { TeamRoom } from '../world/TeamRoom';
@@ -82,7 +82,10 @@ async function boot() {
   stage.className = 'stage';
   app.append(stage);
   const bubbles = new Bubbles(app);
-  let state: WorldState = createState();
+  // The story starts with its people at their desks: they work from the first moment, and the
+  // walk in takes longer than the first hand-overs. Who joins later still walks in.
+  const opening = () => stateAt(playing, 100);
+  let state: WorldState = opening();
   const view = () => (map ? map.state(state) : state);
   const nameOf = (slotId: string) => Object.values(view().agents).find((a) => a.id === slotId)?.name || '';
 
@@ -104,6 +107,10 @@ async function boot() {
       desks: office ? 'none' : 'agents',
     },
   );
+  world.closeUp = true;
+  // Nothing comes nearer than this: more depth precision for the floor's thin layers.
+  world.camera.near = 1;
+  world.camera.updateProjectionMatrix();
   world.setTheme(theme);
   office?.setTheme(theme === 'dark');
   world.setWorldName(playing.world.name);
@@ -111,11 +118,12 @@ async function boot() {
   office?.bind();
   world.onFrame = () => bubbles.frame(world.anchors());
 
-  // The camera: everyone in view, a slow sway, and a look at the office where work is handed
+  // The camera: the people at their desks, a slow sway, and a lean toward the two who hand work
   // over; still for people who ask for less motion.
   world.sway.amplitude = 0.1;
-  // Room for the sway and the bubbles: the building never touches the box's edges.
-  world.safeArea = { x: 0.9, y: 0.86 };
+  // Room for the sway, and above the heads for the bubbles.
+  world.safeArea = { x: 0.84, y: 0.66 };
+  world.frameAll(true);
   let focusUntil = 0;
   let lastFocus = 0;
   setInterval(() => {
@@ -124,14 +132,13 @@ async function boot() {
       world.frameAll();
     }
   }, 500);
-  const focus = (agentSlot: string) => {
-    const team = view().agents[agentSlot]?.team;
+  const focus = (from: string, to: string) => {
     const now = performance.now();
-    if (!team || now - lastFocus < 9000 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (now - lastFocus < 9000 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     lastFocus = now;
     focusUntil = now + 7000;
-    // A lean toward the office, not a zoom: the building stays in the picture.
-    world.focusTeam(team, 0.35);
+    // A lean, not a cut: the rest of the team stays in the picture.
+    world.leanTo([from, to], 0.3);
   };
 
   const apply = (e: Effect) => {
@@ -139,7 +146,7 @@ async function boot() {
     if (!m) return;
     world.handleEffect(m);
     if (m.kind === 'message') {
-      focus(m.from);
+      focus(m.from, m.to);
       post('beat', { kind: 'message', from: nameOf(m.from), to: nameOf(m.to), text: m.text });
     }
   };
@@ -151,8 +158,8 @@ async function boot() {
       for (const e of effects) apply(e);
     },
     () => {
-      // Everyone walks out; the story starts again in the same office.
-      state = createState();
+      // The story starts again with the same people at the same desks.
+      state = opening();
       world.sync(view());
       bubbles.clear();
       world.frameAll();
@@ -197,8 +204,8 @@ async function boot() {
     world.sway.amplitude = 0;
     world.frameAll(true);
     bubbles.clear();
-    world.renderer.render(world.scene, world.camera);
-    return world.renderer.domElement.toDataURL('image/webp', 0.8);
+    world.still();
+    return world.renderer.domElement.toDataURL('image/webp', 0.7);
   };
   // Handles for the budget check and the poster script (scripts/check-budget.mjs, poster.mjs).
   Object.assign(window, { __hero: { world, player, office: officeName, story: playing.name, poster } });

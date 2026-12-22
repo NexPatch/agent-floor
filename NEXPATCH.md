@@ -12,7 +12,7 @@ This is NexPatch's fork of [develop212/agent-floor](https://github.com/develop21
 - Our changes arrive on `nexpatch/*` branches through pull requests into
   `nexpatch/main`. The image is built from a reviewed commit of `nexpatch/main`.
 
-## What we changed (package version `0.1.0-nexpatch.10`)
+## What we changed (package version `0.1.0-nexpatch.11`)
 
 **Looks and the figure package** (NexPatch infra plan 050, D353, D355). The figure lives in
 `packages/agent-figure` (`@nexpatch/agent-figure`): the look vocabulary (names such as `tan`,
@@ -225,8 +225,13 @@ NexPatch's infra serves it at `/_floor/` on the hosts that turn it on (stacks/ed
   never sits on a browser's white.
 - **Its night** has no point lights or bloom: more sky light and moon instead, so it reads
   as a warm evening; nothing stands outside the building's walls (entrance canopy, steps and
-  plants go with the garden). The camera leans toward an office on a hand-over
-  (`focusTeam(id, 0.35)`) instead of zooming in, and two bubbles at once stack.
+  plants go with the garden). Several bubbles at once stack, the newest
+  over its speaker; one that finds no room in a small frame hides.
+- **Close to the people** (0.1.0-nexpatch.11). The camera frames the desks in use, not the whole
+  building (`World.closeUp`), from high enough to look over the glass wall, and leans toward the
+  two who hand work over (`World.leanTo`). The story opens with its first people already seated
+  (the walk in takes longer than the first hand-overs) and loops without anyone leaving; who joins
+  later walks in. Posters show the people (`World.still`).
 - **Budget** (D297): `npm run check:hero` (`scripts/check-budget.mjs`, CI workflow `Hero`)
   fails above: loader 15 KB, poster 80 KB, script 250 KB gzip, office 400 KB gzip, 120 draw
   calls, 150k triangles, 8 textures, 10 shader programs (the sample story, both themes).

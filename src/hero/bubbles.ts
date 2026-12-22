@@ -8,6 +8,8 @@ import type { Anchor } from '../world/World';
 interface Bubble {
   root: HTMLDivElement;
   until: number;
+  /** When it was said: the newest bubble gets its place first. */
+  since: number;
 }
 
 export class Bubbles {
@@ -26,7 +28,7 @@ export class Bubbles {
       const root = document.createElement('div');
       root.className = 'bubble';
       this.layer.append(root);
-      b = { root, until: 0 };
+      b = { root, until: 0, since: 0 };
       this.live.set(id, b);
     }
     const who = document.createElement('span');
@@ -37,7 +39,8 @@ export class Bubbles {
     said.textContent = text.length > 110 ? `${text.slice(0, 107)}…` : text;
     b.root.replaceChildren(who, said);
     b.root.classList.remove('out');
-    b.until = performance.now() + Math.min(6500, 2800 + text.length * 40);
+    b.since = performance.now();
+    b.until = b.since + Math.min(6500, 2800 + text.length * 40);
   }
 
   clear() {
@@ -48,9 +51,10 @@ export class Bubbles {
   frame(anchors: Anchor[]) {
     const now = performance.now();
     const at = new Map(anchors.map((a) => [a.id, a]));
-    // Two people talking at once: the later bubble moves up until it no longer covers the other.
+    // Several people talking at once: the newest bubble sits over its speaker, older ones move up
+    // until they cover no other, and hide when there is no room left (small frames).
     const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
-    for (const [id, b] of this.live) {
+    for (const [id, b] of [...this.live].sort((p, q) => q[1].since - p[1].since)) {
       const a = at.get(id);
       if (!a || now > b.until + 400) {
         b.root.remove();
@@ -61,14 +65,21 @@ export class Bubbles {
       b.root.style.visibility = a.visible ? '' : 'hidden';
       const w = b.root.offsetWidth;
       const h = b.root.offsetHeight;
-      let y = a.y - 6;
+      // Never past the frame's sides or top.
+      const { clientWidth: W } = this.layer;
+      const x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, a.x));
+      let y = Math.max(h + 6, a.y - 6);
       for (let i = 0; i < 4; i++) {
-        const hit = placed.find((r) => a.x - w / 2 < r.x1 && a.x + w / 2 > r.x0 && y - h < r.y1 && y > r.y0);
+        const hit = placed.find((r) => x - w / 2 < r.x1 && x + w / 2 > r.x0 && y - h < r.y1 && y > r.y0);
         if (!hit) break;
         y = hit.y0 - 6;
       }
-      placed.push({ x0: a.x - w / 2, x1: a.x + w / 2, y0: y - h, y1: y });
-      b.root.style.transform = `translate3d(${a.x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+      if (y - h < 0) {
+        b.root.style.visibility = 'hidden';
+        continue;
+      }
+      placed.push({ x0: x - w / 2, x1: x + w / 2, y0: y - h, y1: y });
+      b.root.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
     }
   }
 }
