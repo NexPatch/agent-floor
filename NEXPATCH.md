@@ -12,7 +12,7 @@ This is NexPatch's fork of [develop212/agent-floor](https://github.com/develop21
 - Our changes arrive on `nexpatch/*` branches through pull requests into
   `nexpatch/main`. The image is built from a reviewed commit of `nexpatch/main`.
 
-## What we changed (package version `0.1.0-nexpatch.11`)
+## What we changed (package version `0.1.0-nexpatch.12`)
 
 **Looks and the figure package** (NexPatch infra plan 050, D353, D355). The figure lives in
 `packages/agent-figure` (`@nexpatch/agent-figure`): the look vocabulary (names such as `tan`,
