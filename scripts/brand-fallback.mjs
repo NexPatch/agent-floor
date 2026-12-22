@@ -4,8 +4,8 @@
 // The installation's brand kit (/brand/tokens.css, /_brand/fonts.css) always wins at run
 // time. These values stand in only until it has loaded, or where there is no kit (a plain
 // `npm start`). They come from NexPatch/app-kit's generated fallback
-// (src/nexpatch_app/brand/tokens.css: infra's tokens.css.j2 rendered with NexPatch's
-// [brand]) at the tag in package.json "nexpatch.appKit". app-kit is public, so this works
+// (src/nexpatch_app/brand/tokens.css: neutral since app-kit v1.29.0, NexPatch/infra plan 061,
+// D445) at the tag in package.json "nexpatch.appKit". app-kit is public, so this works
 // from the public fork; site-nexpatch and the brand repository are private.
 //
 //   node scripts/brand-fallback.mjs           write src/brand/fallback.css and fallback.ts

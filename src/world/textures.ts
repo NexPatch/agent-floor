@@ -140,19 +140,19 @@ export const paving = () =>
     }, [1, 1]),
   );
 
-// Posters in the guide's tones (plan 028, D193): pale accents on warm darks and lights.
-const POSTER_SETS = [
-  ['#ffb59e', '#201f1f', '#e5e2e1'],
-  ['#b1c5ff', '#131313', '#e6beb2'],
-  ['#c7bfff', '#2a2a2a', '#f6f4f3'],
-  ['#ad897e', '#353534', '#f2efec'],
+// Posters in the brand kit's three soft colours (BRAND.glows) on darks and lights.
+const POSTER_SETS = () => [
+  [BRAND.glows[0], '#201f1f', '#e5e2e1'],
+  [BRAND.glows[1], '#131313', '#dcd8d5'],
+  [BRAND.glows[2], '#2a2a2a', '#f6f4f3'],
+  ['#8f8a86', '#353534', '#f2efec'],
 ];
 
 /** Abstract art prints. Six variants, shared by every wall. */
 export function posterMaterial(i: number) {
-  const k = i % POSTER_SETS.length;
+  const k = i % 4;
   return matOnce(`poster${k}`, () => {
-    const [a, b, c] = POSTER_SETS[k];
+    const [a, b, c] = POSTER_SETS()[k];
     const t = canvas(192, 256, (ctx) => {
       ctx.fillStyle = c;
       ctx.fillRect(0, 0, 192, 256);
@@ -229,7 +229,7 @@ export const logoMaterial = () =>
         ctx.drawImage(logo, 32, 128 - h / 2, w, h);
         return;
       }
-      // Ours: the mark (drawn from its SVG paths, viewBox 40x40) and the name.
+      // No logo: the mark (drawn from its SVG paths, viewBox 40x40) and the name.
       drawMark(ctx, 36, 128 - 75, 150);
       ctx.fillStyle = '#131313';
       ctx.font = `700 118px ${DISPLAY_FONT()}`;
@@ -249,12 +249,11 @@ function matOnce(key: string, make: () => MeshStandardMaterial) {
 materialFactory('tex:', (rest) => (rest === 'clock' ? clockMaterial() : rest === 'logo' ? logoMaterial() : /^poster\d+$/.test(rest) ? posterMaterial(Number(rest.slice(6))) : null));
 
 /**
- * The corridor's wayfinding line (plan 028, D195): the guide's gradient sweep, #ffb59e →
- * #b1c5ff → #c7bfff for us; an installation's accent → secondary → tertiary otherwise.
+ * The corridor's wayfinding line (plan 028, D195): a sweep through the brand kit's three soft
+ * colours (--np-glow-1..3).
  */
 export function wayLineTexture(): Texture {
-  const ours = BRAND.accent.toLowerCase() === '#ff571a';
-  const stops = ours ? ['#ffb59e', '#b1c5ff', '#c7bfff'] : [BRAND.accent, BRAND.secondary, BRAND.tertiary];
+  const stops = BRAND.glows;
   return canvas(1024, 8, (ctx) => {
     const g = ctx.createLinearGradient(0, 0, 1024, 0);
     stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s));

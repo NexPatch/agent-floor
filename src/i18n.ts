@@ -48,6 +48,7 @@ const en = {
   // about sheet
   'about.title': 'About this floor',
   'about.lede': 'A live view of {name}\'s AI agents: each agent has a desk, and you see at a glance who is working, who waits for an approval or an answer, and whose run failed.',
+  'about.ledePlain': 'A live view of your AI agents: each agent has a desk, and you see at a glance who is working, who waits for an approval or an answer, and whose run failed.',
   'about.shows': 'What it shows',
   'about.showsText': 'Each agent\'s name, status and office, and who handed work to whom.',
   'about.never': 'What it never shows',
@@ -108,6 +109,7 @@ const de: Record<Key, string> = {
   'bubble.to': 'An {name}',
   'about.title': 'Über diese Etage',
   'about.lede': 'Ein Live-Blick auf die KI-Agenten von {name}: Jeder Agent hat einen Platz, und Sie sehen auf einen Blick, wer arbeitet, wer auf eine Freigabe oder Antwort wartet und wessen Lauf fehlgeschlagen ist.',
+  'about.ledePlain': 'Ein Live-Blick auf Ihre KI-Agenten: Jeder Agent hat einen Platz, und Sie sehen auf einen Blick, wer arbeitet, wer auf eine Freigabe oder Antwort wartet und wessen Lauf fehlgeschlagen ist.',
   'about.shows': 'Was sie zeigt',
   'about.showsText': 'Name, Status und Büro jedes Agenten und wer wem Arbeit übergeben hat.',
   'about.never': 'Was sie nie zeigt',

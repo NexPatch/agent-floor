@@ -31,8 +31,8 @@ export interface WorldPalette {
 /**
  * The world's colours (NexPatch plan 028, D192, D193): warm neutrals after the brand kit's
  * tokens (--np-page, --np-card, --np-tile, --np-fg, --np-muted), so a client installation's
- * floor takes its own neutrals; the defaults are NexPatch's (design guide). Dark is our warm
- * dark (#131313 / #201f1f / #353534) under warm lamp light, not a blue night.
+ * floor takes its own neutrals; without a kit they are
+ * the neutral fallback's. Dark is lit by warm lamps, not a blue night.
  * `refreshPalette(theme)` reads the tokens again after a theme change; the rest reads
  * PALETTES[theme] as before.
  */
@@ -167,7 +167,7 @@ export function statusLabel(status: Status) {
   return t(`status.${status}` as Parameters<typeof t>[0]);
 }
 
-/** The installation's filled accent (BRAND.accent; ours: UI orange #ff571a). */
+/** The installation's filled accent (BRAND.accent). */
 export function accent() {
   return BRAND.accent;
 }

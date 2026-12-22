@@ -98,8 +98,7 @@ export class Building {
   private westFrameFade = new MeshStandardMaterial({ color: '#2a2827', roughness: 0.5, transparent: true });
   /**
    * The wayfinding line (plan 028, D195): one thin line along the corridor floor in the
-   * guide's gradient (#ffb59e → #b1c5ff → #c7bfff; an installation's: accent → secondary →
-   * tertiary), from the lobby to the far end. Rule 3 of the guide: gradients for thin lines only.
+   * brand kit's three soft colours (BRAND.glows), from the lobby to the far end. Rule 3 of the guide: gradients for thin lines only.
    */
   private wayLine = new Mesh(
     new PlaneGeometry(1, 1),

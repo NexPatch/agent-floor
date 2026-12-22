@@ -1,4 +1,4 @@
-import { MeshBasicMaterial } from 'three';
+import { Color, MeshBasicMaterial } from 'three';
 import type { Agent, Status } from '../../shared/protocol';
 import { statusColors, statusLabel } from './palette';
 import { BRAND, drawMark } from '../brand';
@@ -13,8 +13,23 @@ const W = 512;
 const H = 320;
 
 // Syntax-ish colours for the fake code scroll. Muted so the activity text leads.
-// In the guide's tones (plan 028, D193).
-const CODE = ['#ffb59e', '#b1c5ff', '#c7bfff', '#e5e2e1', '#ad897e', '#6b5d57', '#e6beb2'];
+// In the brand kit's three soft colours (BRAND.glows), read on first use: brand.json is
+// loaded by then. No company's colours here (NexPatch/infra plan 061, D445).
+let code: string[] | null = null;
+function codeColours() {
+  if (!code) {
+    const [a, b, d] = BRAND.glows.map(onDark);
+    code = [a, b, d, TEXT, mix(a, INK, 0.35), mix(TEXT, INK, 0.6), mix(a, TEXT, 0.5)];
+  }
+  return code;
+}
+const mix = (a: string, b: string, k: number) => '#' + new Color(a).lerp(new Color(b), k).getHexString();
+/** A soft colour light enough to read on a dark screen: some kits' dark glows are too dim. */
+function onDark(v: string) {
+  const { r, g, b } = new Color(v);
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return light >= 0.3 ? v : mix(v, '#ffffff', (0.3 - light) / (1 - light));
+}
 // Screens are dark in both themes: the guide's dark surfaces.
 const INK = '#131313';
 const BAR = '#201f1f';
@@ -122,7 +137,7 @@ export class Screen {
       for (let p = 0; p < pieces; p++) {
         const w = 24 + ((n * 31 + p * 17 + this.seed) % 90);
         if (x + w > W - 20) break;
-        c.fillStyle = CODE[(n * 5 + p * 3 + this.seed) % CODE.length];
+        c.fillStyle = codeColours()[(n * 5 + p * 3 + this.seed) % codeColours().length];
         c.globalAlpha = 0.85;
         roundRect(c, x, top + r * lineH + 4, w, 10, 2);
         c.fill();
@@ -140,7 +155,7 @@ export class Screen {
     // Calm screensaver: a soft glow that drifts slowly.
     const gx = W / 2 + Math.sin(time * 0.3 + this.seed) * 90;
     const g = c.createRadialGradient(gx, H / 2, 10, gx, H / 2, 260);
-    g.addColorStop(0, status === 'done' ? 'rgba(34,197,94,0.24)' : 'rgba(255,181,158,0.10)');
+    g.addColorStop(0, status === 'done' ? 'rgba(34,197,94,0.24)' : `${codeColours()[0]}1a`);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
@@ -191,7 +206,7 @@ export function sideScreenMaterial(i: number) {
     ctx.font = `600 13px ${MONO_FONT()}`;
     const lines = ['$ npm test', '  ✓ cart totals', '  ✓ checkout flow', '  ✓ refunds', 'Tests 48 passed', '$ git push', '$ _'];
     lines.forEach((l, i) => {
-      ctx.fillStyle = l.startsWith('$') ? '#ffb59e' : l.includes('✓') ? '#22c55e' : TEXT;
+      ctx.fillStyle = l.startsWith('$') ? codeColours()[0] : l.includes('✓') ? '#22c55e' : TEXT;
       ctx.fillText(l, 12, 22 + i * 19);
     });
   } else if (k === 2) {

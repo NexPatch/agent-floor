@@ -1,8 +1,8 @@
 /**
  * The floor's brand: name, marks, colours, fonts and language (NexPatch plans 027 and 028).
  *
- * The defaults are NexPatch's, after the NexPatch design guide (nexpatch.ai/design.md).
- * An installation replaces them without a new image (plan 028, D191): its host mounts
+ * The defaults are neutral (NexPatch/infra plan 061, D445): the product's own name, a plain
+ * mark, greys and the device's fonts, never a company's look. An installation replaces them without a new image (plan 028, D191): its host mounts
  * `/brand/brand.json` (and the brand kit's `tokens.css`, logos and icon next to it) over the
  * empty file in public/brand/. `loadBrand()` reads them once, before the scene is built, so
  * everything else reads BRAND synchronously.
@@ -21,10 +21,8 @@
  *   states      the agent-state colours for the 3D world: { working, needs, done } (dark)
  * Fonts, corners, glass and the agent states of the interface come from tokens.css (plan 043,
  * D300); without a kit, src/brand/fallback.* (generated from app-kit) stands in.
- * The logo orange (#EA4D20) stays in the mark; the interface uses the UI orange.
  */
-import markSvg from './brand/nx-mark.svg?raw';
-import markWhiteSvg from './brand/nx-mark-white.svg?raw';
+import markSvg from './brand/mark.svg?raw';
 import { FALLBACK } from './brand/fallback';
 
 export type Language = 'en' | 'de';
@@ -32,13 +30,13 @@ export type Language = 'en' | 'de';
 export interface Brand {
   name: string;
   product: string;
-  /** UI orange for filled elements and the 3D accents (design guide: #ff571a). */
+  /** The filled accent: buttons, the lead's shirt, the selection, lamps. */
   accent: string;
-  /** The guide's secondary (blue) and tertiary (purple): team colours two and three. */
+  /** Team colours two and three. */
   secondary: string;
   tertiary: string;
-  /** Logo orange, only inside the mark. */
-  logo: string;
+  /** The kit's three soft colours (--np-glow-1..3): the way line, posters, code on screens. */
+  glows: [string, string, string];
   ink: string;
   language: Language;
   docs: string;
@@ -46,7 +44,6 @@ export interface Brand {
   fontUi: string;
   fontMono: string;
   markSvg: string;
-  markWhiteSvg: string;
   /** The installation's mark and logos, when it has some (drawn instead of markSvg). */
   icon: HTMLImageElement | null;
   logoLight: HTMLImageElement | null;
@@ -62,12 +59,12 @@ export interface Brand {
 }
 
 export const BRAND: Brand = {
-  name: 'NexPatch',
+  name: 'Agent Floor',
   product: 'Agent Floor',
-  accent: '#ff571a',
-  secondary: '#0559d4',
-  tertiary: '#8f7fff',
-  logo: '#EA4D20',
+  accent: FALLBACK.dark.accent,
+  secondary: FALLBACK.dark['glow-2'],
+  tertiary: FALLBACK.dark['glow-3'],
+  glows: [FALLBACK.light['glow-1'], FALLBACK.light['glow-2'], FALLBACK.light['glow-3']],
   ink: '#131313',
   language: 'en',
   docs: '',
@@ -75,7 +72,6 @@ export const BRAND: Brand = {
   fontUi: FALLBACK.dark.font,
   fontMono: FALLBACK.dark['font-mono'],
   markSvg,
-  markWhiteSvg,
   icon: null,
   logoLight: null,
   logoDark: null,
@@ -159,7 +155,7 @@ export async function loadBrand(budgetMs = 2500) {
     // The server answers unknown paths with the page itself: only JSON counts.
     if (res?.ok && (res.headers.get('content-type') || '').includes('json')) data = await res.json();
   } catch {
-    /* no brand file: NexPatch's defaults */
+    /* no brand file: the neutral defaults */
   }
   if (typeof data.name === 'string' && data.name.trim()) BRAND.name = data.name.trim().slice(0, 60);
   for (const key of ['accent', 'secondary', 'tertiary'] as const) {
@@ -186,6 +182,10 @@ export async function loadBrand(budgetMs = 2500) {
   BRAND.iconUrl = icon ? sameOrigin(data.icon) : '';
   BRAND.logoLight = logoLight;
   BRAND.logoDark = logoDark || logoLight;
+  BRAND.glows = [1, 2, 3].map((n, i) => {
+    const v = token(`glow-${n}`, '');
+    return HEX.test(v) ? v : BRAND.glows[i];
+  }) as Brand['glows'];
   // The kit names the families (D241); the canvases draw with them, so wait for them too.
   BRAND.fontUi = token('font', BRAND.fontUi);
   BRAND.fontDisplay = token('font-heading', BRAND.fontDisplay);
@@ -200,7 +200,12 @@ export async function loadBrand(budgetMs = 2500) {
   document.documentElement.lang = BRAND.language;
   document.documentElement.style.setProperty('--accent', BRAND.accent);
   document.documentElement.style.setProperty('--accent-ink', BRAND.ink);
-  document.title = `${BRAND.name} · ${BRAND.product}`;
+  document.title = brandTitle();
+}
+
+/** "Company · Agent Floor", or the product's name alone without a brand. */
+export function brandTitle() {
+  return BRAND.name === BRAND.product ? BRAND.product : `${BRAND.name} · ${BRAND.product}`;
 }
 
 /** Where brand.json lives: /brand/ next to the app; the hero (D296) passes its own. */
@@ -217,8 +222,8 @@ export function markPaths(svg: string = markSvg): { d: string; fill: string }[] 
   return [...svg.matchAll(/<path[^>]*\sd="([^"]+)"[^>]*fill="([^"]+)"/g)].map((m) => ({ d: m[1], fill: m[2] }));
 }
 
-/** Draw the mark into a square of `size` at (x, y): the installation's icon, else ours. */
-export function drawMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, white = false) {
+/** Draw the mark into a square of `size` at (x, y): the installation's icon, else the plain one. */
+export function drawMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
   if (BRAND.icon) {
     ctx.drawImage(BRAND.icon, x, y, size, size);
     return;
@@ -226,14 +231,14 @@ export function drawMark(ctx: CanvasRenderingContext2D, x: number, y: number, si
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size / 40, size / 40);
-  for (const { d, fill } of markPaths(white ? markWhiteSvg : markSvg)) {
+  for (const { d, fill } of markPaths()) {
     ctx.fillStyle = fill;
     ctx.fill(new Path2D(d));
   }
   ctx.restore();
 }
 
-/** The mark for the top bar: the installation's icon, else our inline SVG. */
+/** The mark for the top bar: the installation's icon, else the plain one inline. */
 export function markHtml() {
   return BRAND.iconUrl ? `<img src="${BRAND.iconUrl}" alt="" />` : BRAND.markSvg;
 }

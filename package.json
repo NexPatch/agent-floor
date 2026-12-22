@@ -72,6 +72,6 @@
     "electron": "^44.7.0"
   },
   "nexpatch": {
-    "appKit": "v1.11.2"
+    "appKit": "v1.29.0"
   }
 }
