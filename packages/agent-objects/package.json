@@ -1,0 +1,15 @@
+{
+  "name": "@nexpatch/agent-objects",
+  "version": "0.1.0",
+  "description": "The things around the agents (furniture, screens, tools, what they wear), one source for the floor, videos and single pictures.",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./dist": "./dist/agent-objects.js"
+  },
+  "files": ["src", "dist", "README.md"],
+  "peerDependencies": {
+    "three": ">=0.170.0"
+  }
+}

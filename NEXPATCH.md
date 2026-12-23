@@ -26,6 +26,11 @@ of its id exactly as before. Outfits `hoodie` and `blazer` and the worn prop `he
 external) for NexPatch/studio-templates to pin. The looks come from infra's floor stack, which
 reads site-nexpatch's `site/agents/*.json` (infra#1302).
 
+**Objects** (0.1.0-nexpatch.13). `packages/agent-objects` holds the things around the agents, each
+on its own: desk, monitor, laptop, mail and calendar screens, letter tray, briefcase, magnifier,
+hard hat, headset. `npm run objects` draws them; `npm run build:objects` writes the module
+NexPatch/studio-templates pins. The floor does not use it yet: it still draws its own desk.
+
 **Better models** (0.1.0-nexpatch.7). The figure has a face (nose, smile, brows, eyes with a
 light in them, ears), hair that starts above the brows and covers the back of the head (each
 style its own fringe, bun band, side locks, curls or beanie cuff), a collar and buttons on the

@@ -25,6 +25,8 @@
     "src",
     "shared/*.d.ts",
     "packages/agent-figure/src",
-    "packages/agent-figure/portrait"
+    "packages/agent-figure/portrait",
+    "packages/agent-objects/src",
+    "packages/agent-objects/sheet"
   ]
 }
