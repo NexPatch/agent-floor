@@ -6,6 +6,7 @@
  * of the figure's joint instead (front to -z), so it can be put on the joint as it is.
  */
 import { headsetParts, shade, type GroupName, type Part, type Shape } from '../../agent-figure/src/figure.ts';
+import { COLOURS, type Colour } from '../../agent-figure/src/vocabulary.ts';
 import type { Program } from './screens.ts';
 
 type Vec = [number, number, number];
@@ -57,7 +58,12 @@ export interface ObjectOptions {
   accent: string;
   /** What a monitor, laptop or window shows, instead of its own program. */
   program?: Program;
+  /** A signature colour by name, for the objects in TINTED; the others keep their own. */
+  colour?: Colour;
 }
+
+/** The objects that come in the signature colours too. */
+export const TINTED: readonly ObjectName[] = ['letter-tray', 'briefcase', 'hard-hat'];
 
 export const DESK_TOP = 0.7625;
 
@@ -78,6 +84,7 @@ export function describeObject(name: ObjectName, opts: ObjectOptions): ObjectSpe
   const rbox = (w: number, h: number, d: number, r: number): Shape => ({ kind: 'rbox', w, h, d, r });
   const cyl = (rt: number, rb: number, h: number, s = 16): Shape => ({ kind: 'cyl', rt, rb, h, s });
   const metal = { roughness: 0.45 };
+  const tint = (own: string) => (opts.colour ? (COLOURS[opts.colour] ?? opts.accent) : own);
 
   switch (name) {
     case 'desk': {
@@ -132,10 +139,11 @@ export function describeObject(name: ObjectName, opts: ObjectOptions): ObjectSpe
     }
     case 'letter-tray': {
       const [W, D] = [0.27, 0.35];
+      const tray = tint(DARK);
       for (const y of [0.005, 0.105]) {
-        add(rbox(W, 0.01, D, 0.004), DARK, [0, y, 0]);
-        for (const side of [-1, 1]) add(rbox(0.01, 0.05, D, 0.004), DARK, [side * (W / 2 - 0.005), y + 0.022, 0]);
-        add(rbox(W, 0.05, 0.01, 0.004), DARK, [0, y + 0.022, -D / 2 + 0.005]);
+        add(rbox(W, 0.01, D, 0.004), tray, [0, y, 0]);
+        for (const side of [-1, 1]) add(rbox(0.01, 0.05, D, 0.004), tray, [side * (W / 2 - 0.005), y + 0.022, 0]);
+        add(rbox(W, 0.05, 0.01, 0.004), tray, [0, y + 0.022, -D / 2 + 0.005]);
       }
       for (const x of [-1, 1]) for (const z of [-1, 1]) add(cyl(0.007, 0.007, 0.1, 10), METAL, [x * (W / 2 - 0.006), 0.055, z * (D / 2 - 0.03)], metal);
       const sheet = (y: number, ry: number, x = 0, z = 0.012) => add(box(0.21, 0.003, 0.297), PAPER, [x, y, z], { ry });
@@ -150,14 +158,15 @@ export function describeObject(name: ObjectName, opts: ObjectOptions): ObjectSpe
     }
     case 'briefcase': {
       const [W, H, D] = [0.44, 0.3, 0.12];
-      add(rbox(W, H, D, 0.03), LEATHER, [0, H / 2, 0], { roughness: 0.6 });
-      add(rbox(W + 0.012, 0.15, D + 0.014, 0.03), shade(LEATHER, 0.2), [0, H - 0.07, 0], { roughness: 0.6 });
+      const leather = tint(LEATHER);
+      add(rbox(W, H, D, 0.03), leather, [0, H / 2, 0], { roughness: 0.6 });
+      add(rbox(W + 0.012, 0.15, D + 0.014, 0.03), shade(leather, 0.2), [0, H - 0.07, 0], { roughness: 0.6 });
       for (const x of [-0.12, 0.12]) {
-        add(rbox(0.034, 0.16, 0.008, 0.003), shade(LEATHER, 0.42), [x, H - 0.1, D / 2 + 0.008], { roughness: 0.6 });
+        add(rbox(0.034, 0.16, 0.008, 0.003), shade(leather, 0.42), [x, H - 0.1, D / 2 + 0.008], { roughness: 0.6 });
         add(rbox(0.046, 0.036, 0.012, 0.005), BRASS, [x, H - 0.15, D / 2 + 0.013], { roughness: 0.35, metalness: 0.35 });
         add(rbox(0.026, 0.02, 0.03, 0.005), BRASS, [x * 0.62, H + 0.01, 0], { roughness: 0.35, metalness: 0.35 });
       }
-      add({ kind: 'torus', r: 0.074, tube: 0.012, rs: 8, ts: 20, arc: Math.PI }, shade(LEATHER, 0.42), [0, H + 0.014, 0], { sy: 0.75, roughness: 0.6 });
+      add({ kind: 'torus', r: 0.074, tube: 0.012, rs: 8, ts: 20, arc: Math.PI }, shade(leather, 0.42), [0, H + 0.014, 0], { sy: 0.75, roughness: 0.6 });
       spec.grip = [0, H + 0.07, 0];
       break;
     }
@@ -175,13 +184,14 @@ export function describeObject(name: ObjectName, opts: ObjectOptions): ObjectSpe
     case 'hard-hat': {
       // In the head's frame: it sits on the hair, its peak over the brows.
       const [y, z, rx] = [0.11, 0.02, 0.14];
+      const shell = tint(HAT);
       spec.groups.hat = { at: [0, y, z], rx };
       const hat = { group: 'hat', roughness: 0.45 };
-      add({ kind: 'hemi', r: 0.295 }, HAT, [0, 0, 0], { ...hat, sz: 1.08, sy: 0.93 });
-      add(cyl(0.318, 0.326, 0.018, 32), HAT, [0, 0.002, -0.01], { ...hat, sz: 1.1 });
-      add(cyl(0.2, 0.21, 0.016, 28), HAT, [0, 0, -0.215], { ...hat, sx: 1.15, sz: 0.95 });
+      add({ kind: 'hemi', r: 0.295 }, shell, [0, 0, 0], { ...hat, sz: 1.08, sy: 0.93 });
+      add(cyl(0.318, 0.326, 0.018, 32), shell, [0, 0.002, -0.01], { ...hat, sz: 1.1 });
+      add(cyl(0.2, 0.21, 0.016, 28), shell, [0, 0, -0.215], { ...hat, sx: 1.15, sz: 0.95 });
       for (const [x, r] of [[-0.075, 0.288], [0, 0.3], [0.075, 0.288]])
-        add({ kind: 'torus', r, tube: 0.016, rs: 8, ts: 28, arc: Math.PI * 0.86 }, shade(HAT, x ? 0.06 : 0.1), [x, 0, 0], { ...hat, ry: Math.PI / 2, rz: 0, sx: 1.08, sy: 0.93 });
+        add({ kind: 'torus', r, tube: 0.016, rs: 8, ts: 28, arc: Math.PI * 0.86 }, shade(shell, x ? 0.06 : 0.1), [x, 0, 0], { ...hat, ry: Math.PI / 2, rz: 0, sx: 1.08, sy: 0.93 });
       spec.worn = 'head';
       break;
     }

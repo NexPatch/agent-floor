@@ -189,7 +189,7 @@ function sheet(opts: BuildOptions, theme: Theme): HTMLCanvasElement {
     card(x, y, cell, cell);
     g.drawImage(single(name, opts, cell), x, y);
     g.fillStyle = c.text;
-    g.font = `600 28px ${opts.font ? `"${opts.font}", ` : ''}system-ui, sans-serif`;
+    g.font = `600 28px ${opts.font ?? 'system-ui, sans-serif'}`;
     g.fillText(OBJECTS[name].title, x + cell / 2, y + cell + 42);
   });
   const y = pad + rows * (cell + label + gap);

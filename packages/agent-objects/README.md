@@ -37,5 +37,10 @@ npm run objects -- --sheet objects.png [--theme dark]   # the overview, for the 
 npm run objects -- --out pictures --only desk,laptop    # one PNG each, transparent around it
 ```
 
-**Not joined up yet.** The floor still draws its own desk (`src/world/Workstation.ts`),
-and nothing in Studio uses this package.
+**Colours.** `letter-tray`, `briefcase` and `hard-hat` also come in the figure's
+signature colours, by name (`colour: 'navy'`).
+
+**Pinning.** `npm run build:objects` writes `dist/agent-objects.js` (ES module, `three`
+left external). NexPatch/studio-templates pins it for the template `object`.
+
+**Not joined up yet.** The floor still draws its own desk (`src/world/Workstation.ts`).

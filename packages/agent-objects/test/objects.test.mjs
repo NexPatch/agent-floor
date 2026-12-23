@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3 } from 'three';
 // The built module (npm run build:objects).
-import { buildObject, describeObject, OBJECTS, PROGRAMS } from '../dist/agent-objects.js';
+import { buildObject, describeObject, OBJECTS, PROGRAMS, TINTED } from '../dist/agent-objects.js';
 
 const accent = '#123456';
 const names = Object.keys(OBJECTS);
@@ -41,4 +41,13 @@ test('a screen shows the program it is given', () => {
 test('held things have a grip, and the accent comes from the caller', () => {
   for (const name of ['briefcase', 'magnifier']) assert.equal(describeObject(name, { accent }).grip.length, 3);
   for (const name of ['headset', 'letter-tray']) assert.ok(describeObject(name, { accent }).parts.some((p) => p.colour === accent), name);
+});
+
+test('a colour by name changes the objects that come in colours, and only those', () => {
+  const same = (a, b) => JSON.stringify(a.parts) === JSON.stringify(b.parts);
+  for (const name of names) {
+    const [own, navy, orange] = [undefined, 'navy', 'accent'].map((colour) => describeObject(name, { accent, colour }));
+    assert.equal(same(own, navy), !TINTED.includes(name), name);
+    if (TINTED.includes(name)) assert.ok(orange.parts.some((p) => p.colour === accent), name);
+  }
 });

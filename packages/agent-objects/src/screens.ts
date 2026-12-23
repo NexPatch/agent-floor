@@ -12,7 +12,7 @@ export const SCREEN_H = 1000;
 export interface ScreenOptions {
   accent: string;
   language?: Language;
-  /** A CSS font family that is loaded already. */
+  /** A CSS font-family list whose fonts are loaded already. */
   font?: string;
 }
 
@@ -58,7 +58,7 @@ const WORDS = {
 /** Draw a program into the context, scaled to its canvas. */
 export function drawScreen(c: CanvasRenderingContext2D, program: Program, opts: ScreenOptions): void {
   const w = WORDS[opts.language ?? 'de'];
-  const family = `${opts.font ? `"${opts.font}", ` : ''}system-ui, sans-serif`;
+  const family = opts.font ?? 'system-ui, sans-serif';
   const { accent } = opts;
   c.save();
   c.scale(c.canvas.width / SCREEN_W, c.canvas.height / SCREEN_H);
