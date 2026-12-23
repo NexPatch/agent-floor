@@ -78,6 +78,18 @@ export function shade(hex: string, f: number) {
 /** Worn personal props are part of the figure; others are held props of the video library. */
 export const WORN_PROPS = ['headset'] as const;
 
+/** The headset in the head's frame: worn by a figure, and an object of its own (@nexpatch/agent-objects). */
+export function headsetParts(accent: string): Omit<Part, 'group'>[] {
+  const side = (x: number): Omit<Part, 'group'> => ({ shape: { kind: 'cyl', rt: 0.07, rb: 0.07, h: 0.06, s: 12 }, colour: DARK, at: [x, 0, 0], roughness: 0.4, rz: Math.PI / 2 });
+  return [
+    { shape: { kind: 'torus', r: 0.29, tube: 0.018, rs: 6, ts: 20, arc: Math.PI }, colour: DARK, at: [0, 0.03, 0.02], roughness: 0.4 },
+    side(-0.26),
+    side(0.26),
+    { shape: { kind: 'capsule', r: 0.012, l: 0.16 }, colour: DARK, at: [-0.2, -0.12, -0.12], roughness: 0.4, rx: 0.6, rz: 0.9 },
+    { shape: { kind: 'sphere', r: 0.025, ws: 8, hs: 6 }, colour: accent, at: [-0.13, -0.17, -0.2] },
+  ];
+}
+
 export function describeFigure(look: Look, opts: FigureOptions): FigureSpec {
   const col = lookColours(look, opts.accent);
   const parts: Part[] = [];
@@ -159,13 +171,7 @@ export function describeFigure(look: Look, opts: FigureOptions): FigureSpec {
       add('head', { kind: 'torus', r: 0.055, tube: 0.012, rs: 5, ts: 14 }, DARK, [side * 0.085, 0.02, -0.25], { roughness: 0.4, cast: false });
     add('head', { kind: 'box', w: 0.06, h: 0.012, d: 0.012 }, DARK, [0, 0.035, -0.25], { roughness: 0.4, cast: false });
   }
-  if (headset) {
-    add('head', { kind: 'torus', r: 0.29, tube: 0.018, rs: 6, ts: 20, arc: Math.PI }, DARK, [0, 0.03, 0.02], { roughness: 0.4 });
-    for (const side of [-1, 1])
-      add('head', { kind: 'cyl', rt: 0.07, rb: 0.07, h: 0.06, s: 12 }, DARK, [side * 0.26, 0, 0], { roughness: 0.4, rz: Math.PI / 2 });
-    add('head', { kind: 'capsule', r: 0.012, l: 0.16 }, DARK, [-0.2, -0.12, -0.12], { roughness: 0.4, rx: 0.6, rz: 0.9 });
-    add('head', { kind: 'sphere', r: 0.025, ws: 8, hs: 6 }, opts.accent, [-0.13, -0.17, -0.2]);
-  }
+  if (headset) for (const { shape, colour, at, ...o } of headsetParts(opts.accent)) add('head', shape, colour, at, o);
   for (const side of [-1, 1]) {
     add('eyes', { kind: 'sphere', r: 0.032, ws: 10, hs: 8 }, DARK, [side * 0.085, 0, 0], { roughness: 0.4, sy: 1.25, cast: false });
     add('eyes', { kind: 'sphere', r: 0.01, ws: 6, hs: 4 }, '#ffffff', [side * 0.085 + 0.01, 0.017, -0.028], { roughness: 0.4, cast: false });
