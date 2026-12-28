@@ -53,9 +53,73 @@ export const OBJECTS = {
 
 export type ObjectName = keyof typeof OBJECTS;
 
+/**
+ * The floor's own furniture and things, each by itself. They are not described here: the floor's
+ * code draws them (src/world/props.ts, through src/floor.ts), so a picture shows exactly what
+ * stands in the office. Front to +z, on y = 0, like the others.
+ */
+export const FLOOR_OBJECTS = {
+  'office-chair': { title: 'Office chair', kind: 'furniture' },
+  chair: { title: 'Chair', kind: 'furniture' },
+  armchair: { title: 'Armchair', kind: 'furniture' },
+  sofa: { title: 'Sofa', kind: 'furniture' },
+  stool: { title: 'Bar stool', kind: 'furniture' },
+  beanbag: { title: 'Beanbag', kind: 'furniture' },
+  'coffee-table': { title: 'Coffee table', kind: 'furniture' },
+  'side-table': { title: 'Side table', kind: 'furniture' },
+  'round-table': { title: 'Round table with chairs', kind: 'furniture' },
+  'meeting-table': { title: 'Meeting table with chairs', kind: 'furniture' },
+  bookshelf: { title: 'Bookshelf', kind: 'furniture' },
+  credenza: { title: 'Sideboard with printer', kind: 'furniture' },
+  'file-cabinet': { title: 'File cabinet', kind: 'furniture' },
+  'reception-desk': { title: 'Reception desk', kind: 'furniture' },
+  kitchen: { title: 'Kitchen', kind: 'furniture' },
+  'kitchen-island': { title: 'Kitchen island', kind: 'furniture' },
+  'ping-pong-table': { title: 'Ping-pong table', kind: 'furniture' },
+  'fiddle-leaf-fig': { title: 'Fiddle-leaf fig', kind: 'plant' },
+  'snake-plant': { title: 'Snake plant', kind: 'plant' },
+  'olive-tree': { title: 'Olive tree', kind: 'plant' },
+  palm: { title: 'Palm', kind: 'plant' },
+  'small-plant': { title: 'Small plant', kind: 'plant' },
+  cactus: { title: 'Cactus', kind: 'plant' },
+  'hanging-plant': { title: 'Hanging plant', kind: 'plant' },
+  'desk-lamp': { title: 'Desk lamp', kind: 'light' },
+  'floor-lamp': { title: 'Floor lamp', kind: 'light' },
+  'pendant-lamp': { title: 'Pendant lamp', kind: 'light' },
+  printer: { title: 'Printer', kind: 'device' },
+  'water-cooler': { title: 'Water cooler', kind: 'device' },
+  'server-rack': { title: 'Server rack', kind: 'device' },
+  'vending-machine': { title: 'Vending machine', kind: 'device' },
+  tv: { title: 'TV on a sideboard', kind: 'device' },
+  'kanban-board': { title: 'Kanban board', kind: 'wall' },
+  poster: { title: 'Poster', kind: 'wall' },
+  clock: { title: 'Wall clock', kind: 'wall' },
+  mug: { title: 'Mug', kind: 'thing' },
+  'rubber-duck': { title: 'Rubber duck', kind: 'thing' },
+  'paper-plane': { title: 'Paper plane', kind: 'thing' },
+  boxes: { title: 'Boxes', kind: 'thing' },
+  'trash-bin': { title: 'Waste bin', kind: 'thing' },
+  'coat-rack': { title: 'Coat rack', kind: 'thing' },
+  tree: { title: 'Tree', kind: 'outdoor' },
+  bush: { title: 'Bush', kind: 'outdoor' },
+  bench: { title: 'Bench', kind: 'outdoor' },
+  'lamp-post': { title: 'Lamp post', kind: 'outdoor' },
+} as const;
+
+export type FloorObjectName = keyof typeof FLOOR_OBJECTS;
+
+/** Every object there is: the ones described here, then the floor's own. */
+export const CATALOGUE = { ...OBJECTS, ...FLOOR_OBJECTS };
+
+export type AnyObjectName = ObjectName | FloorObjectName;
+
+export const isFloorObject = (name: string): name is FloorObjectName => Object.hasOwn(FLOOR_OBJECTS, name);
+
 export interface ObjectOptions {
   /** The installation's accent, for the few parts that carry it. */
   accent: string;
+  /** The brand kit's three soft colours (--np-glow-1..3), for the floor's posters. */
+  glows?: [string, string, string];
   /** What a monitor, laptop or window shows, instead of its own program. */
   program?: Program;
   /** A signature colour by name, for the objects in TINTED; the others keep their own. */

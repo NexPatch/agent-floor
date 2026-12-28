@@ -12,7 +12,7 @@ This is NexPatch's fork of [develop212/agent-floor](https://github.com/develop21
 - Our changes arrive on `nexpatch/*` branches through pull requests into
   `nexpatch/main`. The image is built from a reviewed commit of `nexpatch/main`.
 
-## What we changed (package version `0.1.0-nexpatch.12`)
+## What we changed (package version `0.1.0-nexpatch.14`)
 
 **Looks and the figure package** (NexPatch infra plan 050, D353, D355). The figure lives in
 `packages/agent-figure` (`@nexpatch/agent-figure`): the look vocabulary (names such as `tan`,
@@ -30,6 +30,15 @@ reads site-nexpatch's `site/agents/*.json` (infra#1302).
 on its own: desk, monitor, laptop, mail and calendar screens, letter tray, briefcase, magnifier,
 hard hat, headset. `npm run objects` draws them; `npm run build:objects` writes the module
 NexPatch/studio-templates pins. The floor does not use it yet: it still draws its own desk.
+
+**The floor's things as objects** (0.1.0-nexpatch.14). `FLOOR_OBJECTS` adds 45 of the floor's own
+things to the objects (furniture, plants, lamps, devices, wall things, mug, rubber duck, paper plane,
+outdoor things), so Studio can make pictures of them. They are not described a second time:
+`packages/agent-objects/src/floor.ts` draws each with the floor's own functions in
+`src/world/props.ts`, at a fixed seed, so a change to the floor changes the picture too. The office
+chair, desk lamp, mug and rubber duck moved from `Workstation.ts` into `props.ts` for this (same
+shapes, same material keys); the paper plane comes from `Courier.ts`. The module now carries
+three's BufferGeometryUtils, so pages still map only `three` and RoundedBoxGeometry.
 
 **Better models** (0.1.0-nexpatch.7). The figure has a face (nose, smile, brows, eyes with a
 light in them, ears), hair that starts above the brows and covers the back of the head (each

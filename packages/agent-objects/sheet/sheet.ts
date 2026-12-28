@@ -7,7 +7,7 @@ import {
   ShadowMaterial, SRGBColorSpace, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
 import { buildFigure, lookFor } from '../../agent-figure/src/index.ts';
-import { buildObject, DESK_TOP, OBJECTS, type BuildOptions, type ObjectName } from '../src/index.ts';
+import { buildObject, CATALOGUE, DESK_TOP, type AnyObjectName, type BuildOptions, type ObjectName } from '../src/index.ts';
 
 type Theme = 'light' | 'dark';
 
@@ -95,7 +95,7 @@ function shoot(content: Object3D, w: number, h: number, { yaw, tilt, fill = 0.84
   return out;
 }
 
-const SHOTS: Partial<Record<ObjectName, Shot>> = {
+const SHOTS: Partial<Record<AnyObjectName, Shot>> = {
   desk: { yaw: -0.5, tilt: 0.36 },
   laptop: { yaw: -0.5, tilt: 0.42 },
   'mail-screen': { yaw: -0.24, tilt: 0.08 },
@@ -104,10 +104,16 @@ const SHOTS: Partial<Record<ObjectName, Shot>> = {
   'hard-hat': { yaw: -0.6, tilt: 0.3, fill: 0.76 },
   headset: { yaw: -0.55, tilt: 0.16, fill: 0.76 },
   magnifier: { yaw: -0.35, tilt: 0.1, fill: 0.8 },
+  'kanban-board': { yaw: -0.3, tilt: 0.1 },
+  poster: { yaw: -0.3, tilt: 0.1, fill: 0.76 },
+  clock: { yaw: -0.3, tilt: 0.1, fill: 0.76 },
+  'paper-plane': { yaw: -0.9, tilt: 0.5, fill: 0.76 },
+  'rubber-duck': { yaw: -0.5, tilt: 0.24, fill: 0.76 },
+  mug: { yaw: -0.5, tilt: 0.3, fill: 0.76 },
 };
 
 /** An object as it stands alone: a worn one turned to the front. */
-function alone(name: ObjectName, opts: BuildOptions): Group {
+function alone(name: AnyObjectName, opts: BuildOptions): Group {
   const { root, spec } = buildObject(name, { ...opts, detail: 3 });
   const out = new Group();
   out.add(root);
@@ -116,7 +122,7 @@ function alone(name: ObjectName, opts: BuildOptions): Group {
   return out;
 }
 
-const single = (name: ObjectName, opts: BuildOptions, w: number, h = w) =>
+const single = (name: AnyObjectName, opts: BuildOptions, w: number, h = w) =>
   shoot(alone(name, opts), w, h, SHOTS[name] ?? { yaw: -0.5, tilt: 0.24 }, opts.accent);
 
 /** The objects in use: a desk with its things, and an agent that wears and holds some. */
@@ -165,7 +171,7 @@ function scene(opts: BuildOptions): Group {
 
 /** Every object with its name, and below them the scene. */
 function sheet(opts: BuildOptions, theme: Theme): HTMLCanvasElement {
-  const names = Object.keys(OBJECTS) as ObjectName[];
+  const names = Object.keys(CATALOGUE) as AnyObjectName[];
   const [cols, cell, gap, pad] = [5, 420, 24, 48];
   const label = 64;
   const W = pad * 2 + cols * cell + (cols - 1) * gap;
@@ -190,7 +196,7 @@ function sheet(opts: BuildOptions, theme: Theme): HTMLCanvasElement {
     g.drawImage(single(name, opts, cell), x, y);
     g.fillStyle = c.text;
     g.font = `600 28px ${opts.font ?? 'system-ui, sans-serif'}`;
-    g.fillText(OBJECTS[name].title, x + cell / 2, y + cell + 42);
+    g.fillText(CATALOGUE[name].title, x + cell / 2, y + cell + 42);
   });
   const y = pad + rows * (cell + label + gap);
   card(pad, y, W - 2 * pad, sceneH);
@@ -200,11 +206,11 @@ function sheet(opts: BuildOptions, theme: Theme): HTMLCanvasElement {
 
 Object.assign(window, {
   __objects: {
-    names: Object.keys(OBJECTS),
+    names: Object.keys(CATALOGUE),
     font: async (url: string) => {
       document.fonts.add(await new FontFace('ObjectFont', `url(${url})`, { weight: '100 900' }).load());
     },
-    single: (name: ObjectName, opts: BuildOptions, size: number) => single(name, opts, size).toDataURL('image/png'),
+    single: (name: AnyObjectName, opts: BuildOptions, size: number) => single(name, opts, size).toDataURL('image/png'),
     sheet: (opts: BuildOptions, theme: Theme) => sheet(opts, theme).toDataURL('image/png'),
   },
 });

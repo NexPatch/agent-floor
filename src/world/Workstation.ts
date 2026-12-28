@@ -2,7 +2,7 @@ import { AdditiveBlending, Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 
 import type { Agent } from '../../shared/protocol';
 import { clay, G } from './materials';
 import { defineMaterial, Kit } from './kit';
-import { NOTE_COLORS, plantSmall, rand, reseed } from './props';
+import { deskLamp, lampBulbMat, mug, NOTE_COLORS, officeChair, plantSmall, rand, reseed, rubberDuck } from './props';
 import { posterMaterial } from './textures';
 import { hash } from './palette';
 import { Screen, sideScreenMaterial } from './Screen';
@@ -16,7 +16,6 @@ const DESK_H = 0.74;
 const DESK_OFFSET = 0.8; // desk centre distance in front of the seat
 
 const screenGeo = new PlaneGeometry(0.6, 0.375);
-const lampBulbMat = defineMaterial('desk:bulb', new MeshBasicMaterial({ color: '#ffe2b0', toneMapped: false }));
 
 // A warm pool of light on the desk, faked with an additive radial gradient so
 // the night shift glows without a real light per desk.
@@ -142,8 +141,7 @@ export class Workstation {
 
     // Personal things: a mug, a notebook and pen, maybe headphones, books, a photo, a cactus, a rubber duck.
     const mugColors = ['#e07a5f', '#3d5a80', '#81b29a', '#f2cc8f', '#ffffff', '#6d597a'];
-    k.add(G.cyl(0.045, 0.04, 0.1, 16), clay(mugColors[h % mugColors.length]), -0.6, DESK_H + 0.075, 0.12);
-    k.add(G.capsule(0.012, 0.03), clay(mugColors[h % mugColors.length]), -0.55, DESK_H + 0.08, 0.12, { rz: Math.PI / 2 });
+    mug(k, -0.6, DESK_H, 0.12, mugColors[h % mugColors.length]);
     k.add(G.rbox(0.16, 0.012, 0.22, 0.004), clay(['#1e2430', '#c8734f', '#3d5a80'][h % 3]), -0.42, DESK_H + 0.031, 0.2, { ry: 0.25 });
     k.add(G.capsule(0.005, 0.13), clay('#22252b'), -0.4, DESK_H + 0.042, 0.2, { rz: Math.PI / 2, ry: 0.6 });
     if (rand() > 0.4) {
@@ -165,10 +163,7 @@ export class Workstation {
       k.add(new PlaneGeometry(0.1, 0.12), posterMaterial(h), -0.445, DESK_H + 0.1, -0.24, { rx: -0.2, ry: 0.4, cast: false });
     }
     if (h % 7 === 0) {
-      // The rubber duck. Every codebase has one.
-      k.add(G.sphere(0.04, 12, 10), clay('#ffd23f'), 0.2, DESK_H + 0.06, 0.02, { sx: 1.2 });
-      k.add(G.sphere(0.028, 10, 8), clay('#ffd23f'), 0.23, DESK_H + 0.11, 0.02);
-      k.add(G.capsule(0.01, 0.02), clay('#ff8c1a'), 0.26, DESK_H + 0.105, 0.02, { rz: Math.PI / 2 });
+      rubberDuck(k, 0.2, DESK_H, 0.02);
     } else if (h % 3 === 0) {
       plantSmall(k, 0.55, DESK_H + 0.025, -0.24);
     }
@@ -176,10 +171,7 @@ export class Workstation {
     // Desk lamp with a warm pool of light at night
     const lampX = (h & 1 ? 1 : -1) * 0.6;
     if (!dual || lampX < 0) {
-      k.add(G.cyl(0.06, 0.07, 0.02, 16), dark, lampX, DESK_H + 0.035, -0.25);
-      k.add(G.cyl(0.012, 0.012, 0.36, 8), dark, lampX, DESK_H + 0.2, -0.25, { rz: 0.15 * Math.sign(lampX) });
-      k.add(G.cyl(0.035, 0.08, 0.08, 16), dark, lampX - 0.03 * Math.sign(lampX), DESK_H + 0.38, -0.21, { rx: 0.5 });
-      k.add(G.sphere(0.03, 10, 8), lampBulbMat, lampX - 0.03 * Math.sign(lampX), DESK_H + 0.35, -0.19, { cast: false });
+      deskLamp(k, lampX, DESK_H, -0.25, Math.sign(lampX));
       k.add(poolGeo, poolMat, lampX * 0.4, DESK_H + 0.03, -0.02, { rx: -Math.PI / 2, cast: false });
     }
 
@@ -203,24 +195,7 @@ export class Workstation {
 
     // Chair: seat, back, armrests, gas lift, star base with casters.
     const ck = new Kit();
-    const fabric = clay(['#2b2a29', '#3b3735', '#4a3f45', '#33363d'][(h >>> 5) % 4]);
-    ck.add(G.rbox(0.5, 0.09, 0.48, 0.042), fabric, 0, 0.455, 0.03);
-    // The back in two shallow shells, so it curves around whoever sits in it, on a spine.
-    ck.add(G.rbox(0.44, 0.3, 0.06, 0.028), fabric, 0, 0.67, 0.285, { rx: -0.06 });
-    ck.add(G.rbox(0.4, 0.26, 0.055, 0.026), fabric, 0, 0.9, 0.305, { rx: 0.14 });
-    for (const sx of [-1, 1]) ck.add(G.rbox(0.09, 0.4, 0.05, 0.024), fabric, sx * 0.215, 0.76, 0.262, { ry: -sx * 0.5, rx: 0.05 });
-    ck.add(G.box(0.07, 0.5, 0.03), dark, 0, 0.66, 0.335, { rx: 0.05 });
-    ck.add(G.box(0.07, 0.03, 0.2), dark, 0, 0.42, 0.25, { rx: -0.1 });
-    for (const sx of [-1, 1]) {
-      ck.add(G.box(0.035, 0.24, 0.05), dark, sx * 0.275, 0.55, 0.08);
-      ck.add(G.rbox(0.07, 0.03, 0.26, 0.014), dark, sx * 0.275, 0.675, 0.05);
-    }
-    ck.add(G.cyl(0.03, 0.03, 0.3, 10), metal, 0, 0.28, 0.04);
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      ck.add(G.box(0.04, 0.035, 0.26), metal, Math.sin(a) * 0.13, 0.08, 0.04 + Math.cos(a) * 0.13, { ry: a });
-      ck.add(G.sphere(0.025, 8, 6), dark, Math.sin(a) * 0.26, 0.03, 0.04 + Math.cos(a) * 0.26);
-    }
+    officeChair(ck, clay(['#2b2a29', '#3b3735', '#4a3f45', '#33363d'][(h >>> 5) % 4]));
     this.chair.add(ck.build());
     this.root.add(this.chair);
 

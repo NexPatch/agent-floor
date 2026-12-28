@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3 } from 'three';
+import { Box3, Color } from 'three';
 // The built module (npm run build:objects).
-import { buildObject, describeObject, OBJECTS, PROGRAMS, TINTED } from '../dist/agent-objects.js';
+import { buildObject, CATALOGUE, describeObject, FLOOR_OBJECTS, OBJECTS, PROGRAMS, TINTED } from '../dist/agent-objects.js';
 
 const accent = '#123456';
 const names = Object.keys(OBJECTS);
@@ -24,7 +24,7 @@ test('every object is described with parts in known groups and valid numbers', (
 });
 
 test('what is not worn stands on the ground', () => {
-  for (const name of names) {
+  for (const name of Object.keys(CATALOGUE)) {
     const { root, spec, dispose } = buildObject(name, { accent });
     const { min } = new Box3().setFromObject(root);
     if (!spec.worn) assert.ok(Math.abs(min.y) < 0.005, `${name} starts at ${min.y}`);
@@ -50,4 +50,32 @@ test('a colour by name changes the objects that come in colours, and only those'
     assert.equal(same(own, navy), !TINTED.includes(name), name);
     if (TINTED.includes(name)) assert.ok(orange.parts.some((p) => p.colour === accent), name);
   }
+});
+
+test("the floor's own things are drawn by the floor, the same every time", () => {
+  const meshes = (root) => {
+    const out = [];
+    root.traverse((o) => o.isMesh && out.push(o));
+    return out;
+  };
+  for (const name of Object.keys(FLOOR_OBJECTS)) {
+    assert.ok(!(name in OBJECTS), `${name} is in both lists`);
+    const [a, b] = [buildObject(name, { accent }), buildObject(name, { accent })];
+    assert.ok(meshes(a.root).length, name);
+    const size = (o) => new Box3().setFromObject(o.root).getSize(new Box3().min).toArray().map((n) => n.toFixed(4)).join();
+    assert.equal(size(a), size(b), `${name} changes from one picture to the next`);
+    a.dispose();
+    b.dispose();
+  }
+});
+
+test("the floor's things in the brand's colour take the caller's accent", () => {
+  const { root } = buildObject('reception-desk', { accent });
+  const colours = [];
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const c = o.geometry.getAttribute('color');
+    for (let i = 0; c && i < c.count; i += 3) colours.push('#' + new Color(c.getX(i), c.getY(i), c.getZ(i)).getHexString());
+  });
+  assert.ok(colours.includes(accent), 'no part in the accent');
 });
