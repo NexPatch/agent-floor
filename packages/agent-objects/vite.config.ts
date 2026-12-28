@@ -9,6 +9,7 @@ export default defineConfig({
     emptyOutDir: true,
     target: 'es2022',
     lib: { entry: fileURLToPath(new URL('./src/index.ts', import.meta.url)), formats: ['es'], fileName: () => 'agent-objects.js' },
-    rollupOptions: { external: (id) => id === 'three' || id.startsWith('three/') },
+    // The floor's batching kit merges with BufferGeometryUtils, which pages do not map: it goes in.
+    rollupOptions: { external: (id) => id === 'three' || (id.startsWith('three/') && !id.includes('BufferGeometryUtils')) },
   },
 });

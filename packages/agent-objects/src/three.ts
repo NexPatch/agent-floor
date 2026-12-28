@@ -1,7 +1,8 @@
 /** An object in plain Three.js, for videos and single pictures. */
 import { CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type BufferGeometry } from 'three';
 import { shapeGeometry } from '../../agent-figure/src/three.ts';
-import { describeObject, type ObjectName, type ObjectOptions, type ObjectSpec } from './objects.ts';
+import { buildFloorObject } from './floor.ts';
+import { describeObject, isFloorObject, type AnyObjectName, type ObjectOptions, type ObjectSpec } from './objects.ts';
 import { drawScreen, SCREEN_H, SCREEN_W, type ScreenOptions } from './screens.ts';
 
 export interface BuildOptions extends ObjectOptions, Omit<ScreenOptions, 'accent'> {
@@ -12,11 +13,13 @@ export interface BuildOptions extends ObjectOptions, Omit<ScreenOptions, 'accent
 export interface BuiltObject {
   /** The object by itself. A worn one keeps its joint's frame: `figure.head.add(root)`. */
   root: Group;
+  /** Empty for the floor's own things (FLOOR_OBJECTS): the floor's code draws them. */
   spec: ObjectSpec;
   dispose(): void;
 }
 
-export function buildObject(name: ObjectName, opts: BuildOptions): BuiltObject {
+export function buildObject(name: AnyObjectName, opts: BuildOptions): BuiltObject {
+  if (isFloorObject(name)) return { ...buildFloorObject(name, opts), spec: { parts: [], screens: [], groups: {} } };
   const spec = describeObject(name, opts);
   const root = new Group();
   root.name = name;

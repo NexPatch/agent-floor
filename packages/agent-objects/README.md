@@ -22,13 +22,30 @@ figure.head.add(hat.root); // worn: already in the head's frame
 | Tools | `letter-tray`, `briefcase`, `magnifier` |
 | Worn | `hard-hat`, `headset` |
 
+**The floor's own things** (`FLOOR_OBJECTS`, 45 of them) are built the same way but drawn by the
+floor's code (`src/world/props.ts`, through `src/floor.ts`), not described here:
+
+| Kind | Objects |
+|---|---|
+| Furniture | `office-chair`, `chair`, `armchair`, `sofa`, `stool`, `beanbag`, `coffee-table`, `side-table`, `round-table`, `meeting-table`, `bookshelf`, `credenza`, `file-cabinet`, `reception-desk`, `kitchen`, `kitchen-island`, `ping-pong-table` |
+| Plants | `fiddle-leaf-fig`, `snake-plant`, `olive-tree`, `palm`, `small-plant`, `cactus`, `hanging-plant` |
+| Lights | `desk-lamp`, `floor-lamp`, `pendant-lamp` |
+| Devices | `printer`, `water-cooler`, `server-rack`, `vending-machine`, `tv` |
+| Wall | `kanban-board`, `poster`, `clock` |
+| Things | `mug`, `rubber-duck`, `paper-plane`, `boxes`, `trash-bin`, `coat-rack` |
+| Outdoors | `tree`, `bush`, `bench`, `lamp-post` |
+
+`CATALOGUE` lists every object. A floor thing has an empty `spec`; the reception desk's band and the
+posters take `accent` and `glows` from the caller. Another floor prop becomes an object with an entry
+in `FLOOR_OBJECTS` and a line in `src/floor.ts`.
+
 An object stands on y = 0 with its front to +z. `spec.worn` names the joint of a worn
 one, `spec.grip` is the point of a held one that lies in the hand.
 
 **Screens** show our own plain programs with demo data, never a vendor's logo or
 product. A new program is a drawing in `src/screens.ts`.
 
-**A new object** is a case in `src/objects.ts` and an entry in `OBJECTS`.
+**A new object** is a case in `src/objects.ts` and an entry in `OBJECTS`, or, if the floor already draws it, an entry in `FLOOR_OBJECTS`.
 
 **Pictures.** They need Chrome.
 

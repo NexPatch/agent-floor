@@ -45,6 +45,13 @@ const planeGeoBothFaces = (() => {
 const planeMatLean = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.25 });
 const rippleGeo = new RingGeometry(0.5, 0.56, 48);
 
+/** The paper plane by itself, nose to +Z, for @nexpatch/agent-objects. Its geometry and material are shared. */
+export function paperPlane(): Mesh {
+  const mesh = new Mesh(planeGeo, planeMat);
+  mesh.castShadow = true;
+  return mesh;
+}
+
 const SEGMENTS = 48;
 
 interface Flight {

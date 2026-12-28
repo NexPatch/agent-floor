@@ -152,11 +152,12 @@ export function plantTall(k: Kit, x: number, z: number, variant = Math.floor(ran
   k.pop();
 }
 
-export function plantSmall(k: Kit, x: number, y: number, z: number) {
+/** A small potted plant; leafy or a cactus by chance, unless `cactus` says which. */
+export function plantSmall(k: Kit, x: number, y: number, z: number, cactus?: boolean) {
   k.push(x, y, z, rand() * 3);
   const potM = rand() > 0.5 ? M.pot() : M.terracotta();
   k.add(G.cyl(0.07, 0.055, 0.12, 14), potM, 0, 0.06, 0);
-  if (rand() > 0.5) {
+  if (cactus === undefined ? rand() > 0.5 : !cactus) {
     for (let i = 0; i < 7; i++) k.add(G.leaf(0.075, 0.15, 0.05), i % 3 ? M.leaf() : M.leafLight(), 0, 0.11 + i * 0.012, 0, { ry: i * 2.4 });
   } else {
     // Cactus with a flower
@@ -370,6 +371,56 @@ export function pendant(k: Kit, x: number, z: number, y = 2.35, color = '#22252b
   k.add(G.cyl(0.07, 0.07, 0.03, 12), M.black(), x, 3.3, z, { cast: false });
   k.add(G.hemi(0.22), clay(color, { roughness: 0.5 }), x, y, z, { cast: false });
   k.add(G.sphere(0.07, 10, 8), bulbMat, x, y - 0.02, z, { cast: false });
+}
+
+// ---------------------------------------------------------------- at the desk
+// Drawn by every workstation (Workstation.ts) and, each by itself, by @nexpatch/agent-objects.
+
+export const lampBulbMat = defineMaterial('desk:bulb', new MeshBasicMaterial({ color: '#ffe2b0', toneMapped: false }));
+
+/** The office chair: seat, back, armrests, gas lift, star base with casters. Its front faces -Z. */
+export function officeChair(k: Kit, fabric: MeshStandardMaterial) {
+  const metal = clay('#a39b95', { roughness: 0.45 });
+  const dark = clay('#2b2a29');
+  k.add(G.rbox(0.5, 0.09, 0.48, 0.042), fabric, 0, 0.455, 0.03);
+  // The back in two shallow shells, so it curves around whoever sits in it, on a spine.
+  k.add(G.rbox(0.44, 0.3, 0.06, 0.028), fabric, 0, 0.67, 0.285, { rx: -0.06 });
+  k.add(G.rbox(0.4, 0.26, 0.055, 0.026), fabric, 0, 0.9, 0.305, { rx: 0.14 });
+  for (const sx of [-1, 1]) k.add(G.rbox(0.09, 0.4, 0.05, 0.024), fabric, sx * 0.215, 0.76, 0.262, { ry: -sx * 0.5, rx: 0.05 });
+  k.add(G.box(0.07, 0.5, 0.03), dark, 0, 0.66, 0.335, { rx: 0.05 });
+  k.add(G.box(0.07, 0.03, 0.2), dark, 0, 0.42, 0.25, { rx: -0.1 });
+  for (const sx of [-1, 1]) {
+    k.add(G.box(0.035, 0.24, 0.05), dark, sx * 0.275, 0.55, 0.08);
+    k.add(G.rbox(0.07, 0.03, 0.26, 0.014), dark, sx * 0.275, 0.675, 0.05);
+  }
+  k.add(G.cyl(0.03, 0.03, 0.3, 10), metal, 0, 0.28, 0.04);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    k.add(G.box(0.04, 0.035, 0.26), metal, Math.sin(a) * 0.13, 0.08, 0.04 + Math.cos(a) * 0.13, { ry: a });
+    k.add(G.sphere(0.025, 8, 6), dark, Math.sin(a) * 0.26, 0.03, 0.04 + Math.cos(a) * 0.26);
+  }
+}
+
+/** The desk lamp on a desk top at height `y`; `side` 1 or -1 leans it towards the middle. */
+export function deskLamp(k: Kit, x: number, y: number, z: number, side: number) {
+  const dark = clay('#2b2a29');
+  k.add(G.cyl(0.06, 0.07, 0.02, 16), dark, x, y + 0.035, z);
+  k.add(G.cyl(0.012, 0.012, 0.36, 8), dark, x, y + 0.2, z, { rz: 0.15 * side });
+  k.add(G.cyl(0.035, 0.08, 0.08, 16), dark, x - 0.03 * side, y + 0.38, z + 0.04, { rx: 0.5 });
+  k.add(G.sphere(0.03, 10, 8), lampBulbMat, x - 0.03 * side, y + 0.35, z + 0.06, { cast: false });
+}
+
+/** A mug on a desk top at height `y`, its handle to +X. */
+export function mug(k: Kit, x: number, y: number, z: number, colour: string) {
+  k.add(G.cyl(0.045, 0.04, 0.1, 16), clay(colour), x, y + 0.075, z);
+  k.add(G.capsule(0.012, 0.03), clay(colour), x + 0.05, y + 0.08, z, { rz: Math.PI / 2 });
+}
+
+/** The rubber duck on a desk top at height `y`. Every codebase has one. */
+export function rubberDuck(k: Kit, x: number, y: number, z: number) {
+  k.add(G.sphere(0.04, 12, 10), clay('#ffd23f'), x, y + 0.06, z, { sx: 1.2 });
+  k.add(G.sphere(0.028, 10, 8), clay('#ffd23f'), x + 0.03, y + 0.11, z);
+  k.add(G.capsule(0.01, 0.02), clay('#ff8c1a'), x + 0.06, y + 0.105, z, { rz: Math.PI / 2 });
 }
 
 // ---------------------------------------------------------------- office equipment
