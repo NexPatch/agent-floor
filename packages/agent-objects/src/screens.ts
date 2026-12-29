@@ -30,7 +30,7 @@ const TONES = ['#b1c5ff', '#c7bfff', '#9fd6b4', '#f2cc8f', '#ffb59e'];
 
 const WORDS = {
   de: {
-    inbox: 'Posteingang', search: 'Suchen', draft: 'Entwurf', reply: 'Antwort', waits: 'Wartet auf Ihr Ja', send: 'Senden', change: 'Ändern', sent: 'Gesendet', empty: 'Keine neue Nachricht',
+    inbox: 'Posteingang', search: 'Suchen', draft: 'Entwurf', reply: 'Antwort', waits: 'Wartet auf Ihr Ja', send: 'Senden', change: 'Ändern', sent: 'Gesendet', empty: 'Keine Nachricht geöffnet',
     mails: [
       ['Anna Beispiel', 'Rückfrage zum Angebot', 'Können wir den Start auf …', '09:12'],
       ['Buchhaltung', 'Rechnung für Dezember', 'Anbei die Rechnung zur …', '08:47'],
@@ -44,7 +44,7 @@ const WORDS = {
     events: ['Teamrunde', 'Angebot prüfen', 'Kundentermin', 'Fokuszeit', 'Schulung', 'Rückblick', 'Planung'],
   },
   en: {
-    inbox: 'Inbox', search: 'Search', draft: 'Draft', reply: 'Reply', waits: 'Waits for your yes', send: 'Send', change: 'Change', sent: 'Sent', empty: 'No new messages',
+    inbox: 'Inbox', search: 'Search', draft: 'Draft', reply: 'Reply', waits: 'Waits for your yes', send: 'Send', change: 'Change', sent: 'Sent', empty: 'No message open',
     mails: [
       ['Anna Example', 'Question about the offer', 'Could we move the start …', '09:12'],
       ['Accounting', 'Invoice for December', 'Please find the invoice …', '08:47'],
