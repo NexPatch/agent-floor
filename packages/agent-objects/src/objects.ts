@@ -42,6 +42,8 @@ export const OBJECTS = {
   desk: { title: 'Desk', kind: 'furniture' },
   monitor: { title: 'Monitor', kind: 'device' },
   laptop: { title: 'Laptop', kind: 'device' },
+  keyboard: { title: 'Keyboard', kind: 'device' },
+  mouse: { title: 'Mouse', kind: 'device' },
   'mail-screen': { title: 'Mail screen', kind: 'screen' },
   'calendar-screen': { title: 'Calendar screen', kind: 'screen' },
   'letter-tray': { title: 'Letter tray', kind: 'tool' },
@@ -194,6 +196,17 @@ export function describeObject(name: ObjectName, opts: ObjectOptions): ObjectSpe
       spec.screens.push({ group: 'lid', at: [0, 0.123, 0.0072], w: 0.336, h: 0.21, program: opts.program ?? 'calendar' });
       break;
     }
+    case 'keyboard': {
+      // The floor's keyboard (src/world/Workstation.ts), with single keys for close views.
+      add(rbox(0.46, 0.022, 0.15, 0.008), '#e9ecf1', [0, 0.011, 0]);
+      for (let r = 0; r < 4; r++) for (let k = 0; k < 14; k++) add(rbox(0.026, 0.008, 0.026, 0.003), '#cfd5dd', [-0.2015 + k * 0.031, 0.025, -0.05 + r * 0.031], { cast: false });
+      add(rbox(0.16, 0.008, 0.018, 0.003), '#cfd5dd', [0, 0.025, 0.0625], { cast: false });
+      break;
+    }
+    case 'mouse':
+      add(rbox(0.06, 0.025, 0.1, 0.012), '#e9ecf1', [0, 0.0125, 0]);
+      add(rbox(0.008, 0.006, 0.02, 0.002), METAL, [0, 0.0255, -0.022], { cast: false });
+      break;
     case 'mail-screen':
     case 'calendar-screen': {
       // A program's window by itself: the screen on a thin slab.

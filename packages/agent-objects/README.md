@@ -17,7 +17,7 @@ figure.head.add(hat.root); // worn: already in the head's frame
 | Kind | Objects |
 |---|---|
 | Furniture | `desk` |
-| Devices | `monitor`, `laptop` |
+| Devices | `monitor`, `laptop`, `keyboard`, `mouse` |
 | Screens | `mail-screen`, `calendar-screen` |
 | Tools | `letter-tray`, `briefcase`, `magnifier` |
 | Worn | `hard-hat`, `headset` |
@@ -44,6 +44,11 @@ one, `spec.grip` is the point of a held one that lies in the hand.
 
 **Screens** show our own plain programs with demo data, never a vendor's logo or
 product. A new program is a drawing in `src/screens.ts`.
+
+**A mail that plays.** With `mail: { content, at }` the mail program shows an invented mail at one
+moment (`src/mail.ts`): it arrives, opens, the answer is typed, a person sends it. Each value of `at`
+goes from 0 to 1 and nothing runs on a clock, so a video can draw any frame:
+`monitor.redraw({ mail: { content, at: { ...MAIL_START, arrived: 1, opened: 0.4 } } })`.
 
 **A new object** is a case in `src/objects.ts` and an entry in `OBJECTS`, or, if the floor already draws it, an entry in `FLOOR_OBJECTS`.
 
