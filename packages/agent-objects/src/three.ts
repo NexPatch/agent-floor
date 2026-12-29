@@ -15,11 +15,13 @@ export interface BuiltObject {
   root: Group;
   /** Empty for the floor's own things (FLOOR_OBJECTS): the floor's code draws them. */
   spec: ObjectSpec;
+  /** Draw the screens again, e.g. at the next moment of a mail. Objects without a screen ignore it. */
+  redraw(change: Partial<BuildOptions>): void;
   dispose(): void;
 }
 
 export function buildObject(name: AnyObjectName, opts: BuildOptions): BuiltObject {
-  if (isFloorObject(name)) return { ...buildFloorObject(name, opts), spec: { parts: [], screens: [], groups: {} } };
+  if (isFloorObject(name)) return { ...buildFloorObject(name, opts), spec: { parts: [], screens: [], groups: {} }, redraw: () => {} };
   const spec = describeObject(name, opts);
   const root = new Group();
   root.name = name;
@@ -58,12 +60,18 @@ export function buildObject(name: AnyObjectName, opts: BuildOptions): BuiltObjec
     mesh.receiveShadow = opacity === 1;
     parent(p.group).add(mesh);
   }
+  const screens: ((o: BuildOptions) => void)[] = [];
   for (const s of spec.screens) {
     const canvas = document.createElement('canvas');
     canvas.width = SCREEN_W;
     canvas.height = SCREEN_H;
-    drawScreen(canvas.getContext('2d')!, s.program, opts);
+    const context = canvas.getContext('2d')!;
+    drawScreen(context, s.program, opts);
     const map = new CanvasTexture(canvas);
+    screens.push((o) => {
+      drawScreen(context, s.program, o);
+      map.needsUpdate = true;
+    });
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 16;
     const material = new MeshBasicMaterial({ map, toneMapped: false });
@@ -73,5 +81,5 @@ export function buildObject(name: AnyObjectName, opts: BuildOptions): BuiltObjec
     parent(s.group).add(mesh);
     trash.push(map, material, geometry);
   }
-  return { root, spec, dispose: () => trash.forEach((t) => t.dispose()) };
+  return { root, spec, redraw: (change) => screens.forEach((draw) => draw({ ...opts, ...change })), dispose: () => trash.forEach((t) => t.dispose()) };
 }

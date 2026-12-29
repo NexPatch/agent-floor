@@ -2,6 +2,8 @@
  * The programs a screen shows: our own plain look, never a vendor's, with demo data only.
  * Drawn in 1600 x 1000 units on a 2D canvas; dark, as every screen on the floor.
  */
+import { drawMail, type MailContent, type MailMoment } from './mail.ts';
+
 export const PROGRAMS = ['mail', 'calendar'] as const;
 export type Program = (typeof PROGRAMS)[number];
 export type Language = 'de' | 'en';
@@ -14,6 +16,8 @@ export interface ScreenOptions {
   language?: Language;
   /** A CSS font-family list whose fonts are loaded already. */
   font?: string;
+  /** The mail program in motion (mail.ts): this mail at this moment, instead of the still demo inbox. */
+  mail?: { content: MailContent; at: MailMoment };
 }
 
 const INK = '#131313';
@@ -26,7 +30,7 @@ const TONES = ['#b1c5ff', '#c7bfff', '#9fd6b4', '#f2cc8f', '#ffb59e'];
 
 const WORDS = {
   de: {
-    inbox: 'Posteingang', search: 'Suchen', draft: 'Entwurf', reply: 'Antwort', waits: 'Wartet auf Ihr Ja', send: 'Senden', change: 'Ändern',
+    inbox: 'Posteingang', search: 'Suchen', draft: 'Entwurf', reply: 'Antwort', waits: 'Wartet auf Ihr Ja', send: 'Senden', change: 'Ändern', sent: 'Gesendet', empty: 'Keine Nachricht geöffnet',
     mails: [
       ['Anna Beispiel', 'Rückfrage zum Angebot', 'Können wir den Start auf …', '09:12'],
       ['Buchhaltung', 'Rechnung für Dezember', 'Anbei die Rechnung zur …', '08:47'],
@@ -40,7 +44,7 @@ const WORDS = {
     events: ['Teamrunde', 'Angebot prüfen', 'Kundentermin', 'Fokuszeit', 'Schulung', 'Rückblick', 'Planung'],
   },
   en: {
-    inbox: 'Inbox', search: 'Search', draft: 'Draft', reply: 'Reply', waits: 'Waits for your yes', send: 'Send', change: 'Change',
+    inbox: 'Inbox', search: 'Search', draft: 'Draft', reply: 'Reply', waits: 'Waits for your yes', send: 'Send', change: 'Change', sent: 'Sent', empty: 'No message open',
     mails: [
       ['Anna Example', 'Question about the offer', 'Could we move the start …', '09:12'],
       ['Accounting', 'Invoice for December', 'Please find the invoice …', '08:47'],
@@ -63,6 +67,11 @@ export function drawScreen(c: CanvasRenderingContext2D, program: Program, opts: 
   c.save();
   c.scale(c.canvas.width / SCREEN_W, c.canvas.height / SCREEN_H);
   c.textBaseline = 'middle';
+  if (program === 'mail' && opts.mail) {
+    drawMail(c, opts.mail.content, opts.mail.at, opts, w, { ink: INK, bar: BAR, raised: RAISED, line: LINE, text: TEXT, muted: MUTED, tones: TONES });
+    c.restore();
+    return;
+  }
   const fill = (colour: string, x: number, y: number, W: number, H: number, r = 0) => {
     c.fillStyle = colour;
     c.beginPath();

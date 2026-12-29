@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Color } from 'three';
 // The built module (npm run build:objects).
-import { buildObject, CATALOGUE, describeObject, FLOOR_OBJECTS, OBJECTS, PROGRAMS, TINTED } from '../dist/agent-objects.js';
+import { buildObject, CATALOGUE, describeObject, FLOOR_OBJECTS, MAIL_START, OBJECTS, PROGRAMS, TINTED } from '../dist/agent-objects.js';
 
 const accent = '#123456';
 const names = Object.keys(OBJECTS);
@@ -78,4 +78,30 @@ test("the floor's things in the brand's colour take the caller's accent", () => 
     for (let i = 0; c && i < c.count; i += 3) colours.push('#' + new Color(c.getX(i), c.getY(i), c.getZ(i)).getHexString());
   });
   assert.ok(colours.includes(accent), 'no part in the accent');
+});
+
+test('a mail plays from its moment alone, and only screens draw again', () => {
+  const shown = [];
+  const spy = new Proxy({ canvas: { width: 1600, height: 1000 }, measureText: (s) => ({ width: s.length * 18 }), fillText: (s) => shown.push(s) }, { get: (t, k) => t[k] ?? (() => {}), set: () => true });
+  const was = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => spy }) };
+  const content = { from: 'Miriam Brandt', subject: 'Betreff', time: '08:12', body: ['Guten Tag.'], reply: ['Vielen Dank für Ihre Anfrage.'] };
+  const at = (change) => {
+    shown.length = 0;
+    monitor.redraw({ mail: { content, at: { ...MAIL_START, ...change } } });
+    return shown.join('|');
+  };
+  const monitor = buildObject('monitor', { accent, mail: { content, at: MAIL_START } });
+  assert.ok(!at({}).includes('Miriam Brandt'), 'no mail before it arrives');
+  assert.ok(at({ arrived: 1 }).includes('Miriam Brandt'));
+  const typing = { arrived: 1, opened: 1, draft: 1, typed: 0.5 };
+  const half = at(typing);
+  assert.ok(half.includes('Vielen Dank') && !half.includes('Ihre Anfrage.'), 'half of the answer');
+  assert.ok(!half.includes('Senden'), 'no button while it is typed');
+  assert.ok(at({ ...typing, typed: 1, waits: 1 }).includes('Wartet auf Ihr Ja'));
+  assert.ok(at({ ...typing, typed: 1, waits: 1, sent: 1 }).includes('Gesendet'));
+  assert.equal(at(typing), half, 'the same moment, the same picture');
+  buildObject('mug', { accent }).redraw({});
+  monitor.dispose();
+  globalThis.document = was;
 });
