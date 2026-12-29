@@ -186,11 +186,11 @@ export function posterMaterial(i: number) {
 
 export const clockMaterial = () =>
   matOnce('clock', () => {
-    const t = canvas(128, 128, (ctx) => {
+    // Drawn in 128 units at four times the size: the dial fills a picture of its own (Studio).
+    const t = canvas(512, 512, (ctx) => {
+      ctx.scale(4, 4);
       ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(64, 64, 62, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(0, 0, 128, 128);
       ctx.fillStyle = '#1e2430';
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
