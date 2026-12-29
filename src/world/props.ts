@@ -1,4 +1,4 @@
-import { BoxGeometry, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, type BufferGeometry } from 'three';
+import { BoxGeometry, CircleGeometry, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, type BufferGeometry } from 'three';
 import { Kit } from './kit';
 import { BRAND } from '../brand';
 import { clay, G, themedMat } from './materials';
@@ -508,8 +508,9 @@ export function poster(k: Kit, x: number, y: number, z: number, ry: number, i = 
 
 export function clock(k: Kit, x: number, y: number, z: number, ry: number) {
   k.push(x, y, z, ry);
-  k.add(G.cyl(0.2, 0.2, 0.05, 28), M.black(), 0, 0, 0, { rx: Math.PI / 2 });
-  k.add(new PlaneGeometry(0.36, 0.36), clockMaterial(), 0, 0, 0.027, { cast: false });
+  k.add(G.cyl(0.2, 0.2, 0.05, 64), M.black(), 0, 0, 0, { rx: Math.PI / 2 });
+  // A round dial: a square plate shows the picture's empty corners as a black square around it.
+  k.add(new CircleGeometry(0.18, 64), clockMaterial(), 0, 0, 0.027, { cast: false });
   k.pop();
 }
 
