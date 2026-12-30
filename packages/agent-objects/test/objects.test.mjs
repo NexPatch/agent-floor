@@ -144,6 +144,21 @@ test("an agent's work plays from its moment alone: checked line by line, drafted
   assert.ok(at(done).includes('Wartet auf Ihr Ja') && at(done).includes('Freigeben'));
   assert.ok(at({ ...done, sent: 1 }).includes('Freigegeben'));
   assert.equal(at({ ...there, checked: 0.5 }), half, 'the same moment, the same picture');
+
+  const makes = (draft, change) => {
+    shown.length = 0;
+    monitor.redraw({ work: { content: { ...content, draft }, at: { ...done, ...change } } });
+    return shown.join('|');
+  };
+  const dates = { title: 'Zeitstrahl', timeline: [{ date: '15.01.', name: 'Kündigung', source: 'Bl. 12' }, { date: '18.01.', name: 'Zugang', source: 'Bl. 14', open: true }, { date: '08.02.', name: 'Klagefrist', source: '§ 4 KSchG' }] };
+  assert.ok(makes(dates, {}).includes('Klagefrist') && !makes(dates, { typed: 0.3 }).includes('Klagefrist'), 'date after date');
+  const sums = { title: 'Rechner', calculator: { input: 'Gewinn', from: 40000, to: 100000, cases: [{ name: 'GmbH', rate: 0.14, free: 0 }, { name: 'Einzelunternehmen', rate: 0.14, free: 24500 }] } };
+  const begins = makes(sums, { typed: 0.25 });
+  assert.ok(begins.includes('40.000 €') && begins.includes('5.600 €') && begins.includes('2.170 €'), 'worked out from the first value');
+  const ends = makes(sums, {});
+  assert.ok(ends.includes('100.000 €') && ends.includes('14.000 €') && ends.includes('10.570 €'), 'and from the last');
+  const passed = makes({ ...content.draft, next: 'Geht an Bernd' }, {});
+  assert.ok(passed.includes('Geht an Bernd') && !passed.includes('Freigeben'), 'handed on: no buttons for a person');
   monitor.dispose();
   restore();
 });
