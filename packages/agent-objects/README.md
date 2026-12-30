@@ -52,7 +52,8 @@ goes from 0 to 1 and nothing runs on a clock, so a video can draw any frame:
 
 **Work that plays.** With `work: { content, at }` the screen shows an agent's work (`src/work.ts`): a
 document comes in, its lines are checked one after another, those that need a person (`open`) light
-up, a draft is written, a person releases it. Same rule: `at` is a `WorkMoment`, start with `WORK_START`.
+up, a draft is made, a person releases it. The draft is a text with values (`lines`), a `timeline` or a
+`calculator`; with `next` it goes to another agent and shows that instead of the person's buttons. Same rule: `at` is a `WorkMoment`, start with `WORK_START`.
 What the moving programs share (letters, buttons, the person's pointer) is in `src/paint.ts`.
 
 **A new object** is a case in `src/objects.ts` and an entry in `OBJECTS`, or, if the floor already draws it, an entry in `FLOOR_OBJECTS`.
