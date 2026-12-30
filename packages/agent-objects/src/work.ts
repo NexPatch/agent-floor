@@ -1,0 +1,183 @@
+/**
+ * An agent's work in motion: something comes in, its lines are checked one after another and those
+ * that need a person light up, a draft is written below, a person releases it. The content says what
+ * it is (payments and their receipts, an assessment and the return, an offer's prices).
+ * Drawn from the content and one moment (every value 0..1), never from a clock (as mail.ts).
+ * Demo data only: the content is invented, never a client's.
+ */
+import { painter, type ApprovalMoment, type ScreenColours } from './paint.ts';
+import type { ScreenOptions } from './screens.ts';
+
+export interface WorkRow {
+  /** One per column; amounts and numbers stand on the right. */
+  cells: string[];
+  /** What the check says, a word or two. */
+  note: string;
+  /** It needs a person: the row lights up. */
+  open?: boolean;
+}
+
+export interface WorkContent {
+  /** The program's name in the bar, short: a close view does not show it. */
+  program: string;
+  /** The documents on the left, the one that comes in first: name and a detail. */
+  documents: { name: string; detail: string }[];
+  title: string;
+  columns: string[];
+  rows: WorkRow[];
+  /** What the agent writes: a title and lines of a label and a value. */
+  draft: { title: string; lines: { label: string; value: string }[] };
+}
+
+export interface WorkMoment extends ApprovalMoment {
+  /** The new document slides into the list. */
+  arrived: number;
+  /** It is opened: its lines are there. */
+  opened: number;
+  /** How far the check has come through the lines. */
+  checked: number;
+  /** The draft's card comes up. */
+  draft: number;
+  /** How much of the draft is written. */
+  typed: number;
+}
+
+export const WORK_START: WorkMoment = { arrived: 0, opened: 0, checked: 0, draft: 0, typed: 0, waits: 0, pointer: 0, pressed: 0, sent: 0 };
+
+/** The part of the screen a close view shows, in screen units: the lines and the draft. */
+export const WORK_PANE = { x: 560, y: 116, w: 1040, h: 884 };
+
+export interface WorkWords { draft: string; release: string; released: string; change: string; waits: string; nothing: string }
+
+const LIST = 560;
+const DOCUMENT = 148;
+const NUMBER = /^[-+–−]?[\d.,]+(\s?[€%])?$/;
+const clamp = (v: number) => Math.min(1, Math.max(0, v));
+
+export function drawWork(c: CanvasRenderingContext2D, content: WorkContent, m: WorkMoment, opts: ScreenOptions, w: WorkWords, col: ScreenColours): void {
+  const { accent } = opts;
+  const [green, open] = [col.tones[2], col.tones[4]];
+  const { box, text, width, faded, tick, approval } = painter(c, opts, col);
+  const sheet = (x: number, y: number, s: number, colour: string, lineWidth: number) => {
+    c.strokeStyle = colour;
+    c.lineWidth = lineWidth;
+    c.lineJoin = c.lineCap = 'round';
+    c.beginPath();
+    c.roundRect(x, y, 40 * s, 52 * s, 6 * s);
+    for (const [at, to] of [[17, 29], [27, 29], [37, 22]]) {
+      c.moveTo(x + 11 * s, y + at * s);
+      c.lineTo(x + to * s, y + at * s);
+    }
+    c.stroke();
+  };
+
+  box(col.ink, 0, 0, 1600, 1000);
+
+  // The documents; the new one pushes the others down.
+  c.save();
+  c.beginPath();
+  c.rect(0, 116, LIST, 884);
+  c.clip();
+  box(col.side, 0, 116, LIST, 884);
+  const [first, ...others] = content.documents;
+  const document = (y: number, d: WorkContent['documents'][number], fresh: boolean) => {
+    sheet(48, y + 46, 1.1, fresh ? accent : col.muted, 4);
+    text(d.name, 122, y + 56, 32, col.text, fresh ? 700 : 550, 400);
+    text(d.detail, 122, y + 98, 27, col.muted, 500, 400);
+  };
+  others.forEach((d, i) => {
+    const y = 116 + (i + m.arrived) * DOCUMENT;
+    if (i + m.arrived > 0) box(col.line, 36, y, LIST - 72, 2);
+    document(y, d, false);
+  });
+  if (m.arrived > 0) {
+    const y = 116 + (m.arrived - 1) * DOCUMENT;
+    box(col.side, 0, y, LIST, DOCUMENT);
+    faded(m.arrived * (1 - m.opened) * 0.3, () => box(accent, 0, y, LIST, DOCUMENT));
+    faded(m.opened, () => {
+      box(col.raised, 0, y, LIST, DOCUMENT);
+      box(accent, 0, y, 10, DOCUMENT);
+    });
+    document(y, first, true);
+  }
+  c.restore();
+
+  box(col.bar, 0, 0, 1600, 116);
+  sheet(52, 32, 1, accent, 5);
+  text(content.program, 120, 59, 44, col.text, 650, LIST - 140);
+
+  const x = WORK_PANE.x + 52;
+  const right = WORK_PANE.x + WORK_PANE.w - 52;
+  faded(1 - m.opened * 2, () => {
+    sheet(WORK_PANE.x + WORK_PANE.w / 2 - 40, 450, 2, col.line, 8);
+    text(w.nothing, WORK_PANE.x + WORK_PANE.w / 2, 620, 32, col.muted, 500, undefined, 'center');
+  });
+
+  // The lines and their check.
+  const { rows, columns } = content;
+  const size = 35;
+  const rowH = Math.min(62, 340 / rows.length);
+  const top = 268;
+  const noteW = Math.max(...rows.map((r) => width(r.note, 29, 650))) + 82;
+  const isNumber = columns.map((_, i) => rows.every((r) => NUMBER.test(r.cells[i])));
+  const widths = columns.map((name, i) => Math.max(width(name, 27, 600), ...rows.map((r) => width(r.cells[i], size, 550))));
+  // The first column begins at the left; the others stand in front of the notes, each as wide as it needs.
+  const ends = columns.map((_, i) => right - noteW - 40 - widths.slice(i + 1).reduce((n, v) => n + v + 40, 0));
+  const cell = (s: string, i: number, y: number, px: number, colour: string, weight: number) => {
+    if (i && isNumber[i]) text(s, ends[i], y, px, colour, weight, undefined, 'right');
+    else text(s, i ? ends[i] - widths[i] : x, y, px, colour, weight, i ? undefined : ends[0] - x);
+  };
+  faded(m.opened * 2 - 1, () => {
+    text(content.title, x, 176, 46, col.text, 700, right - x);
+    columns.forEach((name, i) => cell(name, i, 240, 27, col.muted, 600));
+    rows.forEach((r, n) => {
+      const y = top + n * rowH;
+      const done = clamp((m.checked * rows.length - n) * 1.6 - 0.6);
+      const looking = m.checked > 0 && m.checked < 1 && Math.floor(m.checked * rows.length) === n;
+      if (looking) box(col.raised, x - 24, y + 3, right - x + 48, rowH - 6, 12);
+      if (r.open) faded(done * 0.2, () => box(open, x - 24, y + 3, right - x + 48, rowH - 6, 12));
+      if (looking) box(accent, x - 24, y + 14, 6, rowH - 28, 3);
+      r.cells.forEach((s, i) => cell(s, i, y + rowH / 2 + 1, size, col.text, i ? 550 : 600));
+      faded(1 - done * 2, () => box(col.line, right - 46, y + rowH / 2 - 2, 46, 4, 2));
+      faded(done, () => {
+        const W = width(r.note, 29, 650) + 78;
+        const at = right - W;
+        const mid = y + rowH / 2;
+        if (r.open) {
+          box(open, at, mid - 24, W, 48, 24);
+          text('!', at + 32, mid + 1, 32, col.ink, 800, undefined, 'center');
+          text(r.note, at + 54, mid + 1, 29, col.ink, 700);
+        } else {
+          tick(at + 18, mid + 1, 0.85, green, 5);
+          text(r.note, at + 54, mid + 1, 29, green, 650);
+        }
+      });
+    });
+  });
+
+  // The draft: the card rises, its letters come one after another.
+  const card = top + rows.length * rowH + 22;
+  faded(m.draft, () => {
+    const rise = (1 - m.draft) * 40;
+    const H = 976 - card;
+    box(col.bar, x - 24, card + rise, right - x + 48, H, 22);
+    box(m.sent > 0.5 ? green : accent, x - 24, card + 26 + rise, 8, H - 52, 4);
+    text(`${w.draft}: ${content.draft.title}`, x + 14, card + 44 + rise, 31, col.muted, 650, right - x - 28);
+    const list = content.draft.lines;
+    const step = Math.min(56, (880 - 12 - (card + 74)) / list.length);
+    let left = Math.round(list.reduce((n, l) => n + l.label.length + l.value.length, 0) * m.typed);
+    list.forEach((l, i) => {
+      const y = card + 74 + step * (i + 0.5) + rise;
+      const label = l.label.slice(0, left);
+      const value = l.value.slice(0, Math.max(0, left - l.label.length));
+      const writing = left > 0 && left <= l.label.length + l.value.length && m.typed < 1;
+      const last = i === list.length - 1;
+      left = Math.max(0, left - l.label.length - l.value.length);
+      if (label) text(label, x + 14, y, 36, col.text, last ? 700 : 500);
+      const from = right - 14 - width(l.value, 36, 700);
+      if (value) text(value, from, y, 36, col.text, 700);
+      if (writing) box(accent, value ? from + width(value, 36, 700) + 4 : x + 18 + width(label, 36, last ? 700 : 500), y - 21, 4, 42, 2);
+    });
+    approval(m, { x: x + 14, y: 880, right: right - 14, yes: w.release, done: w.released, change: w.change, waits: w.waits });
+  });
+}
