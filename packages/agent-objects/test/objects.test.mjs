@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Color } from 'three';
 // The built module (npm run build:objects).
-import { buildObject, CATALOGUE, describeObject, FLOOR_OBJECTS, MAIL_START, OBJECTS, PROGRAMS, TINTED } from '../dist/agent-objects.js';
+import { buildObject, CATALOGUE, describeObject, FLOOR_OBJECTS, MAIL_START, OBJECTS, PROGRAMS, TINTED, WORK_START } from '../dist/agent-objects.js';
 
 const accent = '#123456';
 const names = Object.keys(OBJECTS);
@@ -80,11 +80,17 @@ test("the floor's things in the brand's colour take the caller's accent", () => 
   assert.ok(colours.includes(accent), 'no part in the accent');
 });
 
-test('a mail plays from its moment alone, and only screens draw again', () => {
+/** A canvas that notes the letters drawn on it. */
+function watchScreen() {
   const shown = [];
   const spy = new Proxy({ canvas: { width: 1600, height: 1000 }, measureText: (s) => ({ width: s.length * 18 }), fillText: (s) => shown.push(s) }, { get: (t, k) => t[k] ?? (() => {}), set: () => true });
   const was = globalThis.document;
   globalThis.document = { createElement: () => ({ getContext: () => spy }) };
+  return { shown, restore: () => (globalThis.document = was) };
+}
+
+test('a mail plays from its moment alone, and only screens draw again', () => {
+  const { shown, restore } = watchScreen();
   const content = { from: 'Miriam Brandt', subject: 'Betreff', time: '08:12', body: ['Guten Tag.'], reply: ['Vielen Dank für Ihre Anfrage.'] };
   const at = (change) => {
     shown.length = 0;
@@ -103,5 +109,41 @@ test('a mail plays from its moment alone, and only screens draw again', () => {
   assert.equal(at(typing), half, 'the same moment, the same picture');
   buildObject('mug', { accent }).redraw({});
   monitor.dispose();
-  globalThis.document = was;
+  restore();
+});
+
+test("an agent's work plays from its moment alone: checked line by line, drafted, released", () => {
+  const { shown, restore } = watchScreen();
+  const content = {
+    program: 'Buchhaltung',
+    documents: [{ name: 'Zahlungen', detail: '2 vom Konto' }],
+    title: 'Zahlungen und Belege',
+    columns: ['Zahlung', 'Betrag'],
+    rows: [
+      { cells: ['Miete', '1.190,00 €'], note: 'Beleg da' },
+      { cells: ['Druckerei', '357,00 €'], note: 'Beleg fehlt', open: true },
+    ],
+    draft: { title: 'Umsatzsteuer', lines: [{ label: 'Umsatzsteuer', value: '380,00 €' }, { label: 'Vorauszahlung', value: '142,50 €' }] },
+  };
+  const monitor = buildObject('monitor', { accent, work: { content, at: WORK_START } });
+  const at = (change) => {
+    shown.length = 0;
+    monitor.redraw({ work: { content, at: { ...WORK_START, ...change } } });
+    return shown.join('|');
+  };
+  assert.ok(!at({}).includes('Zahlungen'), 'nothing before it comes in');
+  const there = { arrived: 1, opened: 1 };
+  assert.ok(at(there).includes('Druckerei') && !at(there).includes('Beleg da'), 'the lines are there, not checked');
+  const half = at({ ...there, checked: 0.5 });
+  assert.ok(half.includes('Beleg da') && !half.includes('Beleg fehlt'), 'only the first line is checked');
+  const checked = at({ ...there, checked: 1 });
+  assert.ok(checked.includes('Beleg fehlt') && !checked.includes('Entwurf'), 'all checked, no draft yet');
+  const typing = at({ ...there, checked: 1, draft: 1, typed: 0.5 });
+  assert.ok(typing.includes('380,00 €') && !typing.includes('142,50 €') && !typing.includes('Freigeben'), 'half of the draft, no button');
+  const done = { ...there, checked: 1, draft: 1, typed: 1, waits: 1 };
+  assert.ok(at(done).includes('Wartet auf Ihr Ja') && at(done).includes('Freigeben'));
+  assert.ok(at({ ...done, sent: 1 }).includes('Freigegeben'));
+  assert.equal(at({ ...there, checked: 0.5 }), half, 'the same moment, the same picture');
+  monitor.dispose();
+  restore();
 });

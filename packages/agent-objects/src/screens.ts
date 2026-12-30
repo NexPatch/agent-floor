@@ -3,7 +3,9 @@
  * Drawn in 1600 x 1000 units on a 2D canvas; dark, as every screen on the floor.
  */
 import { drawMail, type MailContent, type MailMoment } from './mail.ts';
+import { drawWork, type WorkContent, type WorkMoment } from './work.ts';
 
+/** What an object shows by itself; an agent's work (work.ts) needs its content. */
 export const PROGRAMS = ['mail', 'calendar'] as const;
 export type Program = (typeof PROGRAMS)[number];
 export type Language = 'de' | 'en';
@@ -18,10 +20,13 @@ export interface ScreenOptions {
   font?: string;
   /** The mail program in motion (mail.ts): this mail at this moment, instead of the still demo inbox. */
   mail?: { content: MailContent; at: MailMoment };
+  /** An agent's work in motion (work.ts), instead of any program. */
+  work?: { content: WorkContent; at: WorkMoment };
 }
 
 const INK = '#131313';
 const BAR = '#201f1f';
+const SIDE = '#191818';
 const RAISED = '#2b2a29';
 const LINE = '#3a3735';
 const TEXT = '#e5e2e1';
@@ -30,7 +35,7 @@ const TONES = ['#b1c5ff', '#c7bfff', '#9fd6b4', '#f2cc8f', '#ffb59e'];
 
 const WORDS = {
   de: {
-    inbox: 'Posteingang', search: 'Suchen', draft: 'Entwurf', reply: 'Antwort', waits: 'Wartet auf Ihr Ja', send: 'Senden', change: 'Ändern', sent: 'Gesendet', empty: 'Keine Nachricht geöffnet',
+    inbox: 'Posteingang', search: 'Suchen', draft: 'Entwurf', reply: 'Antwort', waits: 'Wartet auf Ihr Ja', send: 'Senden', change: 'Ändern', sent: 'Gesendet', empty: 'Keine Nachricht geöffnet', release: 'Freigeben', released: 'Freigegeben', nothing: 'Nichts geöffnet',
     mails: [
       ['Anna Beispiel', 'Rückfrage zum Angebot', 'Können wir den Start auf …', '09:12'],
       ['Buchhaltung', 'Rechnung für Dezember', 'Anbei die Rechnung zur …', '08:47'],
@@ -44,7 +49,7 @@ const WORDS = {
     events: ['Teamrunde', 'Angebot prüfen', 'Kundentermin', 'Fokuszeit', 'Schulung', 'Rückblick', 'Planung'],
   },
   en: {
-    inbox: 'Inbox', search: 'Search', draft: 'Draft', reply: 'Reply', waits: 'Waits for your yes', send: 'Send', change: 'Change', sent: 'Sent', empty: 'No message open',
+    inbox: 'Inbox', search: 'Search', draft: 'Draft', reply: 'Reply', waits: 'Waits for your yes', send: 'Send', change: 'Change', sent: 'Sent', empty: 'No message open', release: 'Release', released: 'Released', nothing: 'Nothing open',
     mails: [
       ['Anna Example', 'Question about the offer', 'Could we move the start …', '09:12'],
       ['Accounting', 'Invoice for December', 'Please find the invoice …', '08:47'],
@@ -67,8 +72,14 @@ export function drawScreen(c: CanvasRenderingContext2D, program: Program, opts: 
   c.save();
   c.scale(c.canvas.width / SCREEN_W, c.canvas.height / SCREEN_H);
   c.textBaseline = 'middle';
+  const colours = { ink: INK, bar: BAR, side: SIDE, raised: RAISED, line: LINE, text: TEXT, muted: MUTED, tones: TONES };
+  if (opts.work) {
+    drawWork(c, opts.work.content, opts.work.at, opts, w, colours);
+    c.restore();
+    return;
+  }
   if (program === 'mail' && opts.mail) {
-    drawMail(c, opts.mail.content, opts.mail.at, opts, w, { ink: INK, bar: BAR, raised: RAISED, line: LINE, text: TEXT, muted: MUTED, tones: TONES });
+    drawMail(c, opts.mail.content, opts.mail.at, opts, w, colours);
     c.restore();
     return;
   }
@@ -122,7 +133,7 @@ export function drawScreen(c: CanvasRenderingContext2D, program: Program, opts: 
     text(w.search, 1156, 59, 28, MUTED);
 
     const listW = 640;
-    fill('#191818', 0, 116, listW, SCREEN_H - 116);
+    fill(SIDE, 0, 116, listW, SCREEN_H - 116);
     w.mails.forEach(([from, subject, start, at], i) => {
       const y = 116 + i * 177;
       if (i === 0) {

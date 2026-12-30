@@ -31,6 +31,10 @@ on its own: desk, monitor, laptop, mail and calendar screens, letter tray, brief
 hard hat, headset. `npm run objects` draws them; `npm run build:objects` writes the module
 NexPatch/studio-templates pins. The floor does not use it yet: it still draws its own desk.
 
+**Work on the screen** (0.1.0-nexpatch.17). Next to the mail that plays (`mail.ts`), a screen can show
+an agent's work (`work.ts`): lines checked one after another, those that need a person light up, a
+draft, the person's release. Both share `paint.ts`. For the reels only; the floor does not use it.
+
 **The floor's things as objects** (0.1.0-nexpatch.14). `FLOOR_OBJECTS` adds 45 of the floor's own
 things to the objects (furniture, plants, lamps, devices, wall things, mug, rubber duck, paper plane,
 outdoor things), so Studio can make pictures of them. They are not described a second time:

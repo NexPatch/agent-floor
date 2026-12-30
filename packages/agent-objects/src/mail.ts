@@ -4,6 +4,7 @@
  * video can be drawn on its own. Larger type than the still program (screens.ts): it is read from
  * close up. Demo data only: the content is invented, never a client's mail.
  */
+import { painter, type ApprovalMoment, type ScreenColours } from './paint.ts';
 import type { ScreenOptions } from './screens.ts';
 
 export interface MailContent {
@@ -17,7 +18,7 @@ export interface MailContent {
   reply: string[];
 }
 
-export interface MailMoment {
+export interface MailMoment extends ApprovalMoment {
   /** The new mail slides into the list. */
   arrived: number;
   /** It is opened. */
@@ -26,14 +27,6 @@ export interface MailMoment {
   draft: number;
   /** How much of the answer is typed. */
   typed: number;
-  /** The buttons and "waits for your yes". */
-  waits: number;
-  /** The person's pointer on its way to Send. */
-  pointer: number;
-  /** Send is pressed. */
-  pressed: number;
-  /** The answer is sent. */
-  sent: number;
 }
 
 export const MAIL_START: MailMoment = { arrived: 0, opened: 0, draft: 0, typed: 0, waits: 0, pointer: 0, pressed: 0, sent: 0 };
@@ -41,57 +34,15 @@ export const MAIL_START: MailMoment = { arrived: 0, opened: 0, draft: 0, typed: 
 /** The part of the screen a close view shows, in screen units: the open mail and its answer. */
 export const MAIL_PANE = { x: 560, y: 116, w: 1040, h: 884 };
 
-export interface MailColours { ink: string; bar: string; raised: string; line: string; text: string; muted: string; tones: string[] }
 export interface MailWords { inbox: string; draft: string; reply: string; waits: string; send: string; change: string; sent: string; empty: string; mails: string[][] }
 
 const LIST = 560;
 const ROW = 168;
 
-export function drawMail(c: CanvasRenderingContext2D, content: MailContent, m: MailMoment, opts: ScreenOptions, w: MailWords, col: MailColours): void {
-  const family = opts.font ?? 'system-ui, sans-serif';
+export function drawMail(c: CanvasRenderingContext2D, content: MailContent, m: MailMoment, opts: ScreenOptions, w: MailWords, col: ScreenColours): void {
   const { accent } = opts;
   const green = col.tones[2];
-  const box = (colour: string, x: number, y: number, W: number, H: number, r = 0) => {
-    c.fillStyle = colour;
-    c.beginPath();
-    c.roundRect(x, y, W, H, r);
-    c.fill();
-  };
-  const font = (size: number, weight = 500) => (c.font = `${weight} ${size}px ${family}`);
-  const text = (s: string, x: number, y: number, size: number, colour = col.text, weight = 500, max?: number, align: CanvasTextAlign = 'left') => {
-    font(size, weight);
-    c.fillStyle = colour;
-    c.textAlign = align;
-    let shown = s;
-    if (max) while (shown.length > 1 && c.measureText(shown).width > max) shown = `${shown.slice(0, -2).trimEnd()}…`;
-    c.fillText(shown, x, y);
-  };
-  /** Paragraphs as lines, broken once for the whole text, so no word jumps while it is typed. */
-  const lines = (paragraphs: string[], size: number, max: number) => {
-    font(size);
-    const out: { text: string; gap: number }[] = [];
-    paragraphs.forEach((p, i) => {
-      let line = '';
-      let gap = i ? size * 0.55 : 0;
-      for (const word of p.split(' ')) {
-        const next = line ? `${line} ${word}` : word;
-        if (line && c.measureText(next).width > max) {
-          out.push({ text: line, gap });
-          gap = 0;
-          line = word;
-        } else line = next;
-      }
-      out.push({ text: line, gap });
-    });
-    return out;
-  };
-  const faded = (alpha: number, draw: () => void) => {
-    if (alpha <= 0) return;
-    c.save();
-    c.globalAlpha = Math.min(1, alpha);
-    draw();
-    c.restore();
-  };
+  const { box, font, text, lines, faded, approval } = painter(c, opts, col);
   const envelope = (x: number, y: number, s: number, colour: string, width: number) => {
     c.strokeStyle = colour;
     c.lineWidth = width;
@@ -111,7 +62,7 @@ export function drawMail(c: CanvasRenderingContext2D, content: MailContent, m: M
   c.beginPath();
   c.rect(0, 116, LIST, 884);
   c.clip();
-  box('#191818', 0, 116, LIST, 884);
+  box(col.side, 0, 116, LIST, 884);
   const row = (i: number, y: number, [from, subject, start, at]: string[], unread: boolean, open: number) => {
     if (open > 0) faded(open, () => { box(col.raised, 0, y, LIST, ROW); box(accent, 0, y, 10, ROW); });
     else if (i) box(col.line, 36, y, LIST - 72, 2);
@@ -125,7 +76,7 @@ export function drawMail(c: CanvasRenderingContext2D, content: MailContent, m: M
   w.mails.forEach((mail, i) => row(i + 1, 116 + (i + m.arrived) * ROW, mail, false, 0));
   if (m.arrived > 0) {
     const y = 116 + (m.arrived - 1) * ROW;
-    box('#191818', 0, y, LIST, ROW);
+    box(col.side, 0, y, LIST, ROW);
     // Just in: the row glows until it is opened.
     faded(m.arrived * (1 - m.opened) * 0.3, () => box(accent, 0, y, LIST, ROW));
     row(0, y, [content.from, content.subject, content.body.at(-1) ?? '', content.time], m.opened < 0.5, m.opened);
@@ -200,55 +151,6 @@ export function drawMail(c: CanvasRenderingContext2D, content: MailContent, m: M
       at += 50;
       if (left <= 0) break;
     }
-    faded(m.waits, () => {
-      const by = 976 - 96;
-      font(34, 650);
-      const label = done > 0.5 ? w.sent : w.send;
-      const W = c.measureText(label).width + (done > 0.5 ? 128 : 88);
-      const s = 1 - m.pressed * 0.06;
-      c.save();
-      c.translate(x + 14 + W / 2, by + 36);
-      c.scale(s, s);
-      box(done > 0.5 ? green : accent, -W / 2, -36, W, 72, 16);
-      text(label, done > 0.5 ? 20 : 0, 2, 34, col.ink, 650, undefined, 'center');
-      if (done > 0.5) {
-        c.strokeStyle = col.ink;
-        c.lineWidth = 6;
-        c.lineCap = c.lineJoin = 'round';
-        c.beginPath();
-        c.moveTo(-W / 2 + 28, 2);
-        c.lineTo(-W / 2 + 39, 13);
-        c.lineTo(-W / 2 + 59, -11);
-        c.stroke();
-      }
-      c.restore();
-      faded(1 - done * 2, () => {
-        text(w.change, x + W + 50, by + 38, 32, col.text, 600);
-        text(w.waits, x + max, by + 38, 31, accent, 650, undefined, 'right');
-      });
-      // The person's pointer.
-      faded(Math.min(1, m.pointer * 4) * (1 - m.sent * 0.75), () => {
-        const [px, py] = [x + 14 + W * 0.62 + (1 - m.pointer) * 520, by + 44 + (1 - m.pointer) * 150];
-        c.save();
-        c.translate(px, py);
-        c.scale(2.3 * s, 2.3 * s);
-        c.beginPath();
-        c.moveTo(0, 0);
-        c.lineTo(0, 30);
-        c.lineTo(8, 23);
-        c.lineTo(13.5, 35);
-        c.lineTo(19, 32.5);
-        c.lineTo(13.5, 21);
-        c.lineTo(23, 20);
-        c.closePath();
-        c.fillStyle = col.text;
-        c.strokeStyle = col.ink;
-        c.lineWidth = 2.6;
-        c.lineJoin = 'round';
-        c.fill();
-        c.stroke();
-        c.restore();
-      });
-    });
+    approval(m, { x: x + 14, y: 880, right: x + max, yes: w.send, done: w.sent, change: w.change, waits: w.waits });
   });
 }
